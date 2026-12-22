@@ -1291,7 +1291,7 @@ function stop(message = "") {
   voice = busy = false;
   awaitingMic = false;
   muted = 0;
-  // The dashboard plays the closing chime and listens for Hey Jiwa again.
+  // The dashboard plays the closing chime and listens for Hey OpenSky again.
   if (listened) {
     hub?.notify("ended", "Voice session ended");
     haptic();
@@ -2548,7 +2548,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           if (!localOnly)
             result = [
               result,
-              `${s.text} was already open, so Jiwa switched to it instead of opening another.`,
+              `${s.text} was already open, so L.Tech OpenSky switched to it instead of opening another.`,
             ]
               .filter(Boolean)
               .join(" ");
