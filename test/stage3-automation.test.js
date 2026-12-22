@@ -112,6 +112,48 @@ test("Stage 3: ordered multi-step plans preserve exact user text and navigation 
     },
   );
 
+  assert.deepEqual(planRequest("Open Chrome and search YouTube", "win32"), {
+    kind: "plan",
+    steps: [
+      { kind: "local", step: { action: "open", text: "chrome" } },
+      {
+        kind: "new_tab",
+        browser: "chrome",
+        destination: { site: "youtube" },
+      },
+    ],
+  });
+
+  assert.deepEqual(
+    planRequest("Open Chrome and search YouTube for AI tutorials", "win32"),
+    {
+      kind: "plan",
+      steps: [
+        { kind: "local", step: { action: "open", text: "chrome" } },
+        {
+          kind: "new_tab",
+          browser: "chrome",
+          destination: { site: "youtube", query: "ai tutorials" },
+        },
+      ],
+    },
+  );
+
+  assert.deepEqual(
+    planRequest("Open Chrome and search for L.Tech Software Solutions", "win32"),
+    {
+      kind: "plan",
+      steps: [
+        { kind: "local", step: { action: "open", text: "chrome" } },
+        {
+          kind: "new_tab",
+          browser: "chrome",
+          destination: { site: "google", query: "l.tech software solutions" },
+        },
+      ],
+    },
+  );
+
   assert.deepEqual(
     planRequest("Open Notepad and scroll down", "win32"),
     {
