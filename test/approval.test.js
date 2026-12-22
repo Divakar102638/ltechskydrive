@@ -283,6 +283,15 @@ test("the guard asks only for what could cost something", async () => {
   assert(asked[0].hand);
 });
 
+test("hands-free never bypasses a sensitive action approval", async () => {
+  for (const name of ["Send", "Delete", "Pay now"]) {
+    const { guard, asked } = setup({ name, mode: "never" });
+    await guard.observe("frame");
+    await guard.before({ ...middle }, async () => {});
+    assert.equal(asked.length, 1, name);
+  }
+});
+
 test("a numbered choice and a saved workflow still ask every time", async () => {
   const { guard, asked } = setup({});
   guard.observation = {

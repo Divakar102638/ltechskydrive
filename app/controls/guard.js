@@ -128,7 +128,7 @@ class Guard {
     const mode = this.reviewMode();
     // Sending and numbered selections always require explicit approval,
     // including in hands-free mode. A preference cannot waive this safety gate.
-    if (kind === "send" || step.effect === "send" || item?.number != null)
+    if (kind || step.effect === "send" || item?.number != null)
       return true;
     // Hands-free may waive ordinary interaction prompts, never sensitive ones.
     if (mode === "never") return false;
