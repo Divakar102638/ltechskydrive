@@ -127,15 +127,15 @@ function paintUpdate(d) {
     available: "Update available",
     manual: "Manual update",
     checking: "Checking for updates…",
-    installing: "Restarting Jiwa…",
+    installing: "Restarting L.Tech OpenSky…",
     downloading: "Downloading update",
   };
   const hints = {
-    available: "Click to install and restart Jiwa.",
+    available: "Click to install and restart L.Tech OpenSky.",
     current: "Click to check again.",
     waiting: "End your session, then click to restart.",
     downloading:
-      "Jiwa will restart after the download unless a session is active.",
+      "L.Tech OpenSky will restart after the download unless a session is active.",
     offline: "Check your connection and click to retry.",
     retry: "Click to retry the installation.",
     manual: "Click to open the release page.",
@@ -145,7 +145,7 @@ function paintUpdate(d) {
   $("updateBar").hidden = !downloading;
   $("updateBar").value = percent || 0;
   $("updateHint").textContent =
-    "Jiwa " +
+    "L.Tech OpenSky " +
     (version || d.version) +
     (hints[phase] ? " · " + hints[phase] : "");
   $("daily").checked = d.daily && d.packaged;
@@ -187,7 +187,7 @@ function paint(d) {
   if (d.macBarShortcut !== undefined)
     $("macBarHint").textContent = d.macBarShortcut
       ? "Control + Space (⌃ Space) shows or hides the floating bar. Double Space works separately."
-      : "Control + Space is busy. Check Keyboard Shortcuts → Input Sources in macOS, then restart Jiwa. " +
+      : "Control + Space is busy. Check Keyboard Shortcuts → Input Sources in macOS, then restart L.Tech OpenSky. " +
         (d.shortcut
           ? "Current shortcut · " + d.shortcut
           : "Use Floating bar in the sidebar.");
@@ -218,7 +218,7 @@ function paint(d) {
   $("routineInfo").textContent =
     d.review === "never"
       ? "Hands-free is on. Screenshot-only matches still require confirmation. Press Esc to stop."
-      : "Jiwa asks before some actions. Press Esc to stop.";
+      : "L.Tech OpenSky asks before some actions. Press Esc to stop.";
   $("analyticsCard").hidden = !d.analyticsSupported;
   $("analytics").checked = !!d.analyticsEnabled;
   current = d;
@@ -295,7 +295,7 @@ function paint(d) {
     d.voiceEnabled === false
       ? "Enable Voice in Settings first."
       : d.chatAudio
-        ? "Voice requests send audio and screen images to ChatGPT. Jiwa selects an audio-capable model for the mic."
+        ? "Voice requests send audio and screen images to ChatGPT. L.Tech OpenSky selects an audio-capable model for the mic."
         : "Direct audio is off. Turning it on sends microphone audio to ChatGPT during voice requests." +
           (d.packagedSpeech
             ? ""

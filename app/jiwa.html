@@ -6,7 +6,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; object-src 'none'"
     />
-    <title>Jiwa</title>
+    <title>L.Tech OpenSky</title>
     <link rel="stylesheet" href="jiwa.css" />
   </head>
   <body>
@@ -19,7 +19,7 @@
             d="M1 27 13 4Q16 -1 19 4L31 27 17 21 10 25 16 11 7 27Z"
           />
           <circle fill="currentColor" cx="16" cy="27" r="2" /></svg
-        >Jiwa</strong
+        >L.Tech OpenSky</strong
       >
       <nav>
         <button data-tab="home" class="selected">
@@ -100,7 +100,7 @@
           <form>
             <input
               id="prompt"
-              placeholder="Tell Jiwa what to do…"
+              placeholder="Tell L.Tech OpenSky what to do…"
               aria-label="Command"
               maxlength="5000"
               autocomplete="off"
@@ -133,7 +133,7 @@
       </section>
       <section id="voice" hidden>
         <h1>Voice</h1>
-        <p>Wake Jiwa once, then give follow-up commands.</p>
+        <p>Wake L.Tech OpenSky once, then give follow-up commands.</p>
         <article>
           <h3>Microphone check</h3>
           <p>
@@ -157,8 +157,7 @@
           ></meter>
           <p id="micResult" role="status"></p>
           <p data-windows>
-            Live voice and the test use this input. Local dictation and “Hey
-            Jiwa” use the Windows default.
+            Live voice and the test use this input. Local dictation and “Hey Jiwa” use the Windows default.
           </p>
           <button data-windows data-op="micPrivacy">Microphone privacy</button>
           <button data-windows data-op="micSound">
@@ -176,7 +175,7 @@
           <label><input type="checkbox" id="smartMouse" /> Smart mouse</label>
           <p>
             Watch the pointer move to a named button. After a click, it returns
-            to where it started. Move the mouse to take over. Jiwa can also
+            to where it started. Move the mouse to take over. L.Tech OpenSky can also
             check English labels at 2× zoom on this device. A match based only
             on a screenshot requires confirmation.
           </p>
@@ -192,7 +191,7 @@
             shortcuts</label
           >
           <p>
-            Double-tap Space to start or stop Jiwa. A live voice session shares
+            Double-tap Space to start or stop L.Tech OpenSky. A live voice session shares
             your mic and screen. Tap once to mute or unmute the mic. Screen
             sharing continues while muted. Space also reaches the active app.
           </p>
@@ -201,8 +200,8 @@
           <h3>Hey Jiwa</h3>
           <p>
             Windows listens locally in English (US). Say “Hey Jiwa” or “Hi
-            Jiwa”. A soft chime means Jiwa heard you. With AI voice, just talk
-            after the chime; Jiwa listens for Hey Jiwa again when the session
+            Jiwa”. A soft chime means L.Tech OpenSky heard you. With AI voice, just talk
+            after the chime; L.Tech OpenSky listens for Hey Jiwa again when the session
             ends.
           </p>
           <select id="mode" aria-label="Wake action">
@@ -230,7 +229,7 @@
             replies</label
           >
           <label
-            ><input type="checkbox" id="sound" /> Play a soft chime when Jiwa
+            ><input type="checkbox" id="sound" /> Play a soft chime when L.Tech OpenSky
             starts or stops listening and finishes a quick action</label
           >
         </article>
@@ -255,7 +254,7 @@
             with AI</label
           >
           <p>
-            Include open window titles and up to 30 minutes of Jiwa actions with
+            Include open window titles and up to 30 minutes of L.Tech OpenSky actions with
             supported AI requests. Titles can contain private information.
             Switching this off clears recent desktop actions and stops sharing
             conversation memory.
@@ -268,7 +267,7 @@
             restart</label
           >
           <p>
-            Jiwa keeps up to 16 recent requests, short replies and app names for
+            L.Tech OpenSky keeps up to 16 recent requests, short replies and app names for
             30 minutes in this session. Turn this on to start a new encrypted
             history on this device for up to seven days. Switching it off clears
             that history.
@@ -292,7 +291,7 @@
             actions</label
           >
           <p id="routineInfo">
-            Jiwa runs routine actions directly. A screenshot-only match still
+            L.Tech OpenSky runs routine actions directly. A screenshot-only match still
             asks for confirmation. Press Esc to stop.
           </p>
           <div class="fileRow">
@@ -302,7 +301,7 @@
           </div>
           <small id="taskFile" role="status"></small>
         </article>
-        <p>Choose how Jiwa understands your screen.</p>
+        <p>Choose how L.Tech OpenSky understands your screen.</p>
         <article>
           <small>Current connection</small>
           <h3 id="provider">Local commands</h3>
@@ -322,7 +321,7 @@
           <h3>Custom API</h3>
           <p>
             Use an OpenAI-compatible vision server with /models and
-            /chat/completions. Jiwa tests a sample picture first.
+            /chat/completions. L.Tech OpenSky tests a sample picture first.
           </p>
           <button data-op="server">Connect server</button>
           <button id="copy">Copy Ollama URL</button>
@@ -436,7 +435,7 @@
     <dialog>
       <h2>Enable Hey Jiwa?</h2>
       <p id="consent"></p>
-      <p>Stop switches listening off. Closing Jiwa ends the session.</p>
+      <p>Stop switches listening off. Closing L.Tech OpenSky ends the session.</p>
       <button id="cancel">Cancel</button>
       <button class="primary" id="allow">Enable microphone</button>
     </dialog>
