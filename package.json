@@ -1,10 +1,10 @@
 {
-  "name": "jiwa",
-  "productName": "Jiwa",
+  "name": "ltech-opensky",
+  "productName": "L.Tech OpenSky",
   "version": "0.9.3",
   "private": true,
-  "description": "Voice assistant for Windows and macOS in Hindi, English and Hinglish",
-  "author": "Aryabandhu and Yashu Developer",
+  "description": "Local-first Windows AI desktop assistant for voice and natural-language control of installed applications.",
+  "author": "L.Tech Software Solutions",
   "main": "app/main.js",
   "scripts": {
     "start": "node scripts/start.js",
@@ -38,7 +38,7 @@
     "costs": "node scripts/costs.js"
   },
   "build": {
-    "appId": "app.jiwa.desktop",
+    "appId": "com.ltech.opensky",
     "files": [
       "app/**",
       "assets/**",
@@ -47,8 +47,8 @@
     "npmRebuild": false,
     "publish": {
       "provider": "github",
-      "owner": "AryaBandhu",
-      "repo": "jiwa",
+      "owner": "Divakar102638",
+      "repo": "ltechskydrive",
       "releaseType": "release"
     },
     "mac": {
@@ -114,7 +114,7 @@
         "assets/icon.png"
       ]
     },
-    "artifactName": "Jiwa-${version}-${os}-${arch}.${ext}",
+    "artifactName": "LTech-OpenSky-${version}-${os}-${arch}.${ext}",
     "extraResources": [
       "LICENSE"
     ],
@@ -126,11 +126,11 @@
       "oneClick": true,
       "perMachine": false,
       "packElevateHelper": false,
-      "artifactName": "Jiwa-${version}-win-${arch}-Setup.exe",
-      "shortcutName": "Jiwa",
-      "uninstallDisplayName": "Jiwa"
+      "artifactName": "LTech-OpenSky-${version}-win-${arch}-Setup.exe",
+      "shortcutName": "L.Tech OpenSky",
+      "uninstallDisplayName": "L.Tech OpenSky"
     },
-    "productName": "Jiwa"
+    "productName": "L.Tech OpenSky"
   },
   "devDependencies": {
     "@electron/asar": "4.3.4",
@@ -151,11 +151,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/AryaBandhu/jiwa.git"
+    "url": "git+https://github.com/Divakar102638/ltechskydrive.git"
   },
-  "homepage": "https://github.com/AryaBandhu/jiwa",
+  "homepage": "https://github.com/Divakar102638/ltechskydrive",
   "bugs": {
-    "url": "https://github.com/AryaBandhu/jiwa/issues"
+    "url": "https://github.com/Divakar102638/ltechskydrive/issues"
   },
   "engines": {
     "node": ">=22.13.0"
