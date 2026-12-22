@@ -24,3 +24,5 @@ jobs:
         run: npm ci
       - name: Run test suite
         run: npm test
+      - name: Validate Windows packaging
+        run: npm run pack
