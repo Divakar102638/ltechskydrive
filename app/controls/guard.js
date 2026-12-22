@@ -126,13 +126,12 @@ class Guard {
   }
   asks(step, item, kind) {
     const mode = this.reviewMode();
-    // Hands-free: the person already allowed everything they ask for,
-    // sends included. Nothing waits for a click on Allow.
+    // Sending and numbered selections always require explicit approval,
+    // including in hands-free mode. A preference cannot waive this safety gate.
+    if (kind === "send" || step.effect === "send" || item?.number != null)
+      return true;
+    // Hands-free may waive ordinary interaction prompts, never sensitive ones.
     if (mode === "never") return false;
-    if (kind === "send" || step.effect === "send") return true;
-    // A numbered selection is chosen locally from a badge, so it always gets
-    // the preview and one-time approval promised in SECURITY.md.
-    if (item?.number != null) return true;
     // Ask when a mistake would pay, send, delete, move or record something.
     if (mode === "matters") return !!kind;
     if (mode === "clicks")
