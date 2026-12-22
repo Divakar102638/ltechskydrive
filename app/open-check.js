@@ -37,6 +37,7 @@ const expected = {
     vscode: ["code.exe"],
     slack: ["slack.exe"],
     spotify: ["spotify.exe"],
+    zoom: ["zoom.exe"],
   },
   darwin: {
     chrome: ["com.google.chrome"],

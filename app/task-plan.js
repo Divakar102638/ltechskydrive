@@ -44,6 +44,8 @@ function ordinalTarget(text) {
 }
 const allowed = new Set([
   "open",
+  "type",
+  "press",
   "snap_left",
   "snap_right",
   "maximize_window",
@@ -125,6 +127,68 @@ function tabTask(text, platform, scoped = tabContext(text)) {
       message: "Naye tab mein kaunsi website kholun ya kya search karun?",
     };
 }
+// Parse compound launch + follow-up requests while preserving exact casing
+// and punctuation of user-provided text (e.g., "Open Notepad and type Hello Divakar.").
+function planCompoundLaunch(input, platform) {
+  const { launchRequest } = require("./commands");
+  const first = launchRequest(input, "auto", platform);
+  if (!first?.remaining) return;
+  const rawTail = first.remaining.trim();
+  if (!rawTail) return;
+  const steps = [{ kind: "local", step: first.step }];
+
+  // Exact text entry: preserve casing and content verbatim (strip wrapping quotes
+  // or a single trailing sentence period only when unquoted).
+  const typeMatch = /^(?:(?:usme(?:in)?|uske andar|in it|there)\s+)?(?:type|write|likho|लिखो|type karo)\s+([\s\S]+)$/iu.exec(
+    rawTail,
+  );
+  if (typeMatch) {
+    let text = typeMatch[1].trim();
+    if (
+      (text.startsWith('"') && text.endsWith('"') && text.length >= 2) ||
+      (text.startsWith("'") && text.endsWith("'") && text.length >= 2)
+    ) {
+      text = text.slice(1, -1);
+    } else if (text.endsWith(".") && !text.endsWith("..")) {
+      text = text.slice(0, -1);
+    }
+    if (!text) return;
+    steps.push({ kind: "local", step: { action: "type", text } });
+    return build(steps);
+  }
+
+  // Navigate to a known folder (e.g. "Open File Explorer and go to Downloads")
+  // or website (e.g. "Open Chrome and navigate to https://example.com").
+  const navMatch = /^(?:go to|navigate to|open|visit)\s+([\s\S]+?)\.?$/i.exec(
+    rawTail,
+  );
+  if (navMatch) {
+    const destText = navMatch[1].trim();
+    const folderStep = local("open " + destText, "auto", platform);
+    if (folderStep?.action === "open") {
+      steps.push({ kind: "local", step: folderStep });
+      return build(steps);
+    }
+    const urlDest = destination(destText.toLowerCase());
+    if (urlDest) {
+      const browser = ["chrome", "edge", "firefox", "brave", "safari"].includes(
+        first.step.text,
+      )
+        ? first.step.text
+        : undefined;
+      steps.push({ kind: "new_tab", browser, destination: urlDest });
+      return build(steps);
+    }
+  }
+
+  // Other supported single follow-up action (click, scroll, press, window op, screenshot)
+  const tailStep = part(clean(rawTail), platform);
+  if (tailStep && tailStep.kind !== "clarify") {
+    steps.push(tailStep);
+    return build(steps);
+  }
+}
+
 function planRequest(input, platform = process.platform) {
   if (
     !["win32", "darwin"].includes(platform) ||
@@ -133,6 +197,10 @@ function planRequest(input, platform = process.platform) {
     /[\r\n]/u.test(input.trim())
   )
     return;
+  if (!declinedAction(input)) {
+    const compound = planCompoundLaunch(input, platform);
+    if (compound) return compound;
+  }
   const text = clean(input);
   if (
     !text ||

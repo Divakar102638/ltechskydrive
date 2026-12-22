@@ -62,6 +62,11 @@ const apps = {
     id: "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App",
   },
   teams: { label: "Teams", id: "MSTeams_8wekyb3d8bbwe!MSTeams" },
+  zoom: {
+    label: "Zoom",
+    paths: ["Zoom/bin/Zoom.exe"],
+    user: "Zoom/bin/Zoom.exe",
+  },
 };
 const windowsApps = Object.freeze(Object.keys(apps));
 
@@ -157,7 +162,20 @@ $rows = foreach ($item in $folder.Items()) {
     Target=$item.ExtendedProperty('System.Link.TargetParsingPath');
     Arguments=$item.ExtendedProperty('System.Link.Arguments')}
 }
-ConvertTo-Json -InputObject @($rows) -Compress`,
+$regRows = @()
+foreach ($hive in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\*', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\*') {
+  foreach ($entry in (Get-ItemProperty -Path $hive -ErrorAction SilentlyContinue)) {
+    $exe = $entry.'(default)'
+    if ($exe -is [string] -and $exe) {
+      $exe = $exe.Trim().Trim('"')
+      $leaf = [IO.Path]::GetFileNameWithoutExtension($entry.PSChildName)
+      if ($leaf -and $exe -match '^[a-zA-Z]:\\.*\.exe$') {
+        $regRows += [pscustomobject]@{Name=$leaf; AppID=''; Target=$exe; Arguments=''}
+      }
+    }
+  }
+}
+ConvertTo-Json -InputObject @(@($rows) + @($regRows)) -Compress`,
       ],
       {
         cwd: bin,
@@ -197,6 +215,18 @@ const storeId = (name) =>
 const installedPath = (name) => desktopApps.get(name)?.file;
 const isWindowsApp = (name) =>
   windowsApps.includes(name) || !!storeId(name) || !!installedPath(name);
+function listDiscoveredApps() {
+  const seen = new Map();
+  for (const [key, entry] of Object.entries(apps))
+    seen.set(key, { name: key, label: entry.label, source: "builtin" });
+  for (const [key, entry] of desktopApps.entries())
+    if (entry && !seen.has(key))
+      seen.set(key, { name: key, label: entry.label, source: "desktop" });
+  for (const [key, entry] of storeApps.entries())
+    if (entry && !seen.has(key))
+      seen.set(key, { name: key, label: entry.label, source: "store" });
+  return [...seen.values()];
+}
 
 function isFile(file) {
   try {
@@ -323,5 +353,6 @@ module.exports = {
   isWindowsApp,
   installedPath,
   indexDesktopApps,
+  listDiscoveredApps,
   refreshApplications,
 };
