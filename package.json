@@ -7,12 +7,9 @@
   "author": "L.Tech Software Solutions",
   "main": "app/main.js",
   "scripts": {
-    "start": "node scripts/start.js",
-    "test:fixtures": "node scripts/reference-data.js",
-    "pretest": "node scripts/reference-data.js",
-    "precheck": "node scripts/reference-data.js",
+    "start": "electron .",
     "test": "node --test",
-    "pack": "electron-builder --dir --config.appId=app.jiwa.desktop.dev --publish never",
+    "pack": "electron-builder --dir --config.appId=com.ltech.opensky.dev --publish never",
     "dist": "electron-builder --publish never",
     "servers": "node scripts/whisper.js && node scripts/llama.js",
     "whisper": "node scripts/whisper.js",
@@ -63,7 +60,7 @@
         "\\.(pak|bin|dat|car|asar|icns)$"
       ],
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "Jiwa listens while voice control is active."
+        "NSMicrophoneUsageDescription": "L.Tech OpenSky listens while voice control is active."
       },
       "files": [
         "app/**",
@@ -90,7 +87,7 @@
         "app/wake.json"
       ]
     },
-    "icon": "assets/icon.png",
+    "icon": "assets/icon.svg",
     "afterPack": "./scripts/verify-package.js",
     "linux": {
       "asarUnpack": [
