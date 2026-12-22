@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  build-and-test:
     runs-on: windows-latest
     steps:
       - name: Check out source
@@ -24,5 +24,20 @@ jobs:
         run: npm ci
       - name: Run test suite
         run: npm test
-      - name: Validate Windows packaging
+      - name: Validate Windows unpacked packaging
         run: npm run pack
+      - name: Build Windows NSIS installer and ZIP
+        run: npm run dist
+      - name: Verify packaged Windows artifacts
+        run: node scripts/verify-windows-package.js --dist
+      - name: Upload Windows installer and ZIP artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ltech-opensky-windows-x64
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            dist/LTech-OpenSky-*-win-x64-Setup.exe
+            dist/LTech-OpenSky-*-win-x64-Setup.exe.blockmap
+            dist/LTech-OpenSky-*-win-x64.zip
+            dist/latest.yml

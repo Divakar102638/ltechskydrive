@@ -11,6 +11,7 @@
     "test": "node --test",
     "pack": "electron-builder --dir --config.appId=com.ltech.opensky.dev --publish never",
     "dist": "electron-builder --publish never",
+    "verify:win": "node scripts/verify-windows-package.js",
     "check": "node --test",
     "audit:deps": "node scripts/check-dependencies.js && npm audit --include=dev --include=optional --include=peer --audit-level=moderate && npm audit signatures"
   },
@@ -60,7 +61,12 @@
         "assets/**",
         "!node_modules/@tesseract.js-data/eng/4.0.0/**",
         "!node_modules/@koromix/koffi-darwin-*/**",
-        "!node_modules/@koromix/koffi-linux-*/**"
+        "!node_modules/@koromix/koffi-linux-*/**",
+        "!**/.env*",
+        "!**/secrets.json",
+        "!**/credentials.json",
+        "!**/preferences.json*",
+        "!**/test/**"
       ],
       "asarUnpack": [
         "app/*.ps1",
@@ -103,6 +109,9 @@
       "oneClick": true,
       "perMachine": false,
       "packElevateHelper": false,
+      "createStartMenuShortcut": true,
+      "createDesktopShortcut": true,
+      "deleteAppDataOnUninstall": false,
       "artifactName": "LTech-OpenSky-${version}-win-${arch}-Setup.exe",
       "shortcutName": "L.Tech OpenSky",
       "uninstallDisplayName": "L.Tech OpenSky"
