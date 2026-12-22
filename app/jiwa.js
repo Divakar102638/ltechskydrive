@@ -253,8 +253,8 @@ function start(adapter) {
     skipTaskbar: !!adapter.trayOnly,
     backgroundColor: "#090c16",
     autoHideMenuBar: true,
-    title: "Jiwa",
-    icon: path.join(__dirname, "../assets/jiwa.png"),
+    title: "L.Tech OpenSky",
+    icon: path.join(__dirname, "../assets/icon.png"),
     webPreferences: {
       preload: path.join(__dirname, "jiwa-preload.js"),
       sandbox: true,
@@ -571,7 +571,7 @@ function start(adapter) {
       return;
     }
     if (op === "studio") {
-      if (!w.isFocused()) return "Bring Jiwa to the front to manage tasks.";
+      if (!w.isFocused()) return "Bring L.Tech OpenSky to the front to manage tasks.";
       try {
         await adapter.studio(data);
         return state();
