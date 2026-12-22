@@ -245,6 +245,14 @@ function destination(body) {
       "$1 ",
     )
     .replace(/^search (?:on |in )?(google|youtube) for /, "$1 search for ");
+  // A bare "search YouTube" or "search Google" names the destination,
+  // while "search YouTube for X" searches within that site.
+  const searchSite = /^search (?:on )?(youtube|google)$/u.exec(text);
+  if (searchSite) return { site: searchSite[1] };
+  const searchOnSite =
+    /^search (?:on )?(youtube|google) for (.+)$/u.exec(text);
+  if (searchOnSite) return { site: searchOnSite[1], query: searchOnSite[2] };
+
   const siteName = text
     .replace(/^(?:open|go to|visit|launch) /, "")
     .replace(/ (?:ko |को )?(?:kholo|open karo|ओपन करो|chalao|kholna)$/u, "")

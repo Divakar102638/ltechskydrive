@@ -181,6 +181,24 @@ function planCompoundLaunch(input, platform) {
     }
   }
 
+  // Search and site-navigation follow-ups use the same strict destination
+  // parser as standalone browser requests. Keep them as a separate ordered
+  // step after the app launch; never send them to the AI as an unbounded plan.
+  const browserDestination = destination(rawTail.toLowerCase());
+  if (browserDestination) {
+    const browser = ["chrome", "edge", "firefox", "brave", "safari"].includes(
+      first.step.text,
+    )
+      ? first.step.text
+      : undefined;
+    steps.push({
+      kind: "new_tab",
+      browser,
+      destination: browserDestination,
+    });
+    return build(steps);
+  }
+
   // Other supported single follow-up action (click, scroll, press, window op, screenshot)
   const tailStep = part(clean(rawTail), platform);
   if (tailStep && tailStep.kind !== "clarify") {
