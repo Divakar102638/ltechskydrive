@@ -128,7 +128,7 @@ const ownNames = () =>
   [
     process.execPath && path.basename(process.execPath),
     app.getName?.(),
-    "app.jiwa.desktop",
+    "com.ltech.opensky",
   ].filter(Boolean);
 let openWindows;
 const desktop = () =>
@@ -210,7 +210,7 @@ const {
 const { language, translate } = require("./i18n");
 let locale = "en";
 const tr = (text, values) =>
-  translate(locale, text, values).replaceAll("Opensky", "Jiwa");
+  translate(locale, text, values).replaceAll("Opensky", "L.Tech OpenSky");
 const jiwa = require("./jiwa");
 let hub;
 let visibility;
@@ -367,7 +367,7 @@ const ui = (name, data) => {
               "Action unconfirmed · Check the floating bar",
           reply: "Response received",
           notice: island?.available
-            ? "Check Jiwa at the top of the screen"
+            ? "Check L.Tech OpenSky at the top of the screen"
             : "Check the floating bar",
           missed: "Try again",
           paused: "Paused for review",
@@ -695,8 +695,8 @@ updates.downloaded = () => metrics.send("update_downloaded");
 updates.announce = (version) => {
   if (!Notification.isSupported()) return;
   const notice = new Notification({
-    title: "Jiwa " + version + " is available",
-    body: "Open Jiwa to review the update.",
+    title: "L.Tech OpenSky " + version + " is available",
+    body: "Open L.Tech OpenSky to review the update.",
   });
   notice.on("click", () => hub?.show());
   notice.show();
@@ -1297,7 +1297,7 @@ function stop(message = "") {
     haptic();
   }
   visibility?.restore();
-  presence?.setToolTip("Jiwa");
+  presence?.setToolTip("L.Tech OpenSky");
   globalShortcut.unregister("Escape");
   ui("reset");
   if (message) problem(message);
@@ -1332,7 +1332,7 @@ function finish(message, kind = "done") {
   memoryInput = "";
   guard.reset(numbers.active || !!choice.task);
   visibility?.restore();
-  presence?.setToolTip(voice ? listeningTip() : "Jiwa");
+  presence?.setToolTip(voice ? listeningTip() : "L.Tech OpenSky");
   disarm();
   busy = false;
   end(kind, message);
@@ -2406,7 +2406,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         let directory;
         if (s.text === "choose") {
           const picked = await dialog.showOpenDialog({
-            title: "Where should Jiwa save the screenshot?",
+            title: "Where should L.Tech OpenSky save the screenshot?",
             properties: ["openDirectory", "createDirectory"],
           });
           if (picked.canceled || !picked.filePaths[0])
@@ -2417,7 +2417,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         const file = await taskFiles.save(image, s.text, signal, directory);
         result =
           "Screenshot saved in " +
-          (directory ? "chosen folder" : s.text || "Pictures/Jiwa") +
+          (directory ? "chosen folder" : s.text || "Pictures/L.Tech OpenSky") +
           ": " +
           file;
         stepNote(result);
@@ -2432,7 +2432,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           s.text,
           async () => {
             const picked = await dialog.showOpenDialog({
-              title: "Choose a file for Jiwa",
+              title: "Choose a file for L.Tech OpenSky",
               properties: ["openFile"],
             });
             return picked.canceled ? null : picked.filePaths[0];
@@ -2464,7 +2464,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         if (reviewMode() !== "never") {
           const { response } = await dialog.showMessageBox({
             type: "question",
-            title: "Jiwa",
+            title: "L.Tech OpenSky",
             message: "Attach this file to the current browser page?",
             detail:
               file +
@@ -3224,7 +3224,7 @@ function connect(voiceSession = false) {
       languageInstructions(config.language),
       !linux &&
         Client === Gemini &&
-        "For short spoken requests to open a new tab, scroll, control a video, hover on a named button, minimize windows, arrange apps or websites, swap sides or undo a layout, call desktop once with a wait step. Jiwa resolves supported commands locally from the final transcript. A hover only moves the pointer. Never turn it into a click. For multi-step work check one result before acting on the next. Do not announce success before the desktop result. If the result is uncertain, say so and never repeat an uncertain click.",
+        "For short spoken requests to open a new tab, scroll, control a video, hover on a named button, minimize windows, arrange apps or websites, swap sides or undo a layout, call desktop once with a wait step. L.Tech OpenSky resolves supported commands locally from the final transcript. A hover only moves the pointer. Never turn it into a click. For multi-step work check one result before acting on the next. Do not announce success before the desktop result. If the result is uncertain, say so and never repeat an uncertain click.",
       reviewMode() === "never" && handsFree,
       config.preferences,
     ]
@@ -4170,7 +4170,7 @@ else
       notify: (body) => {
         const { Notification } = require("electron");
         if (Notification.isSupported())
-          new Notification({ title: "Jiwa", body }).show();
+          new Notification({ title: "L.Tech OpenSky", body }).show();
       },
     });
     memory.init(
@@ -4463,7 +4463,7 @@ else
             if (op === "chooseFile") {
               taskFiles.current = null;
               const selection = await dialog.showOpenDialog(win, {
-                title: "Choose a file for Jiwa",
+                title: "Choose a file for L.Tech OpenSky",
                 properties: ["openFile"],
               });
               if (!selection.canceled && !busy && !voice)
