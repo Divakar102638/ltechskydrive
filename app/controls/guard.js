@@ -32,19 +32,31 @@ function centerButton(step, item) {
     Math.abs(step.y - item.y) <= 1
   );
 }
+const safeReadOnlyActions = new Set([
+  "wait",
+  "label",
+  "box",
+  "line",
+  "move",
+  "scroll",
+  "open",
+  "focus",
+  "select_file",
+  "minimize_window",
+  "maximize_window",
+  "restore_window",
+  "snap_left",
+  "snap_right",
+  "new_tab",
+  "browser_reload",
+]);
 function needsReview(step) {
   // A control's name comes from the active app and cannot establish intent.
   if (step.action.includes("click")) return true;
   if (step.action === "press")
     return step.effect === "send" || !safeKey.test(step.text);
-  return [
-    "record",
-    "copy_region",
-    "type",
-    "close_window",
-    "close_tab",
-    "save_screenshot",
-  ].includes(step.action);
+  // Fail safe: every unknown or unclassified action requires review.
+  return !safeReadOnlyActions.has(step.action);
 }
 const mutates = (s) =>
   s.action.includes("click") ||

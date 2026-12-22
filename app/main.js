@@ -2240,6 +2240,8 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
             "record",
             "copy_region",
             "save_screenshot",
+            "attach_file",
+            "gmail_compose",
             "close_window",
             "close_tab",
           ].includes(a)
@@ -2460,8 +2462,8 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         if (process.platform !== "win32")
           throw Error("Choose the selected file in the browser upload dialog.");
         const attach = windowsChooser();
-        // Hands-free attaches straight away. Other modes confirm first.
-        if (reviewMode() !== "never") {
+        // Always confirm before attaching or uploading a file, even in hands-free mode.
+        {
           const { response } = await dialog.showMessageBox({
             type: "question",
             title: "L.Tech OpenSky",

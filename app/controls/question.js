@@ -84,17 +84,31 @@ function question(
   };
   if (action === "close_tab") {
     title = "Close browser tabs (" + step.text + ")?";
-    details = "Check for unsaved work. Jiwa will click the tab close button.";
+    details =
+      "Check for unsaved work. L.Tech OpenSky will click the tab close button.";
   } else if (action === "close_window") {
     title = "Close the " + step.text + " window?";
-    details = "Check for unsaved work. Jiwa will not force quit.";
+    details = "Check for unsaved work. L.Tech OpenSky will not force quit.";
+  } else if (action === "attach_file") {
+    title = "Attach or upload this file?";
+    details =
+      "L.Tech OpenSky will attach the selected file" +
+      (where ? " in " + where : "") +
+      ". Check the site and recipient first.";
+    no = "Don’t send";
+  } else if (action === "gmail_compose") {
+    title = "Compose an email?";
+    details =
+      "Open Gmail compose" +
+      (step.text ? " to " + visible(step.text) : "") +
+      ". Review the recipient before sending.";
   } else if (action === "save_screenshot") {
     title = "Save a screenshot?";
     details =
       "Save the primary screen as a PNG in " +
       (step.text === "choose"
         ? "a folder you choose"
-        : step.text || "Pictures / Jiwa") +
+        : step.text || "Pictures / L.Tech OpenSky") +
       ".";
   } else if (kind === "pay") {
     title = tr("Pay for this?");

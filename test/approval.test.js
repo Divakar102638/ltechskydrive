@@ -52,7 +52,6 @@ test("ordinary clicks and typing don’t ask", () => {
   for (const step of [
     { action: "type", text: "Buy in bulk" },
     { action: "right_click", x: 5, y: 5 },
-    { action: "copy_region" },
     press("primary+c"),
     press("primary+shift+t"),
     press("backspace"),
@@ -284,12 +283,126 @@ test("the guard asks only for what could cost something", async () => {
 });
 
 test("hands-free never bypasses a sensitive action approval", async () => {
-  for (const name of ["Send", "Delete", "Pay now"]) {
+  for (const name of [
+    "Send",
+    "Delete",
+    "Pay now",
+    "Share",
+    "Upload",
+    "Submit",
+    "Uninstall",
+    "Change password",
+    "Disable",
+    "Factory reset",
+    "Sign out",
+  ]) {
     const { guard, asked } = setup({ name, mode: "never" });
     await guard.observe("frame");
     await guard.before({ ...middle }, async () => {});
     assert.equal(asked.length, 1, name);
   }
+});
+
+test("Stage 2: email, upload, screenshot, close_window, terminal, and unknown actions always require review", async () => {
+  // File sharing/upload and email compose
+  assert.equal(cost({ action: "attach_file" }), "send");
+  assert.equal(
+    cost({ action: "gmail_compose", text: "a@example.com" }),
+    "send",
+  );
+  // Screen capture
+  assert.equal(cost({ action: "save_screenshot" }), "record");
+  assert.equal(cost({ action: "copy_region" }), "record");
+  assert.equal(cost(press("printscreen")), "record");
+  assert.equal(cost(press("meta+shift+s")), "record");
+  // Close window / unsaved work
+  assert.equal(cost({ action: "close_window", text: "notepad" }), "unknown");
+  assert.equal(cost({ action: "close_tab", text: "current" }), "unknown");
+  // Unknown/unclassified risky action fails safely
+  assert.equal(cost({ action: "run_script", text: "rm -rf" }), "unknown");
+
+  // Guard requires approval for every one of these even in hands-free mode
+  for (const step of [
+    { action: "attach_file" },
+    { action: "gmail_compose", text: "user@example.com" },
+    { action: "save_screenshot" },
+    { action: "copy_region" },
+    { action: "close_window", text: "notepad" },
+    { action: "close_tab", text: "current" },
+    { action: "run_script", text: "whoami" },
+  ]) {
+    const { guard, asked } = setup({ mode: "never" });
+    await guard.observe("frame");
+    await guard.before(step, async () => {});
+    assert.equal(asked.length, 1, step.action);
+  }
+
+  // Terminal command approval in hands-free mode
+  const term = { id: "powershell.exe", name: "PowerShell" };
+  const termSetup = setup({ mode: "never", front: () => term });
+  await termSetup.guard.observe("frame");
+  await termSetup.guard.before(press("enter", "none"), async () => {});
+  assert.equal(termSetup.asked.length, 1);
+  assert.equal(termSetup.asked[0].kind, "run");
+  assert.equal(termSetup.asked[0].hand, true);
+});
+
+test("Stage 2: cancel, emergency stop, no reuse, and no execution before approval", async () => {
+  // No execution before approval resolves
+  const events = [];
+  let release;
+  const gate = new Promise((resolve) => (release = resolve));
+  const { guard } = setup({ name: "Send", mode: "never" });
+  guard.approve = async () => {
+    events.push("ask");
+    await gate;
+    events.push("approved");
+    return true;
+  };
+  await guard.observe("frame");
+  const pending = guard.before({ ...middle }, async () => {}).then(() => {
+    events.push("execute");
+  });
+  await new Promise(setImmediate);
+  assert.deepEqual(events, ["ask"]);
+  release();
+  await pending;
+  assert.deepEqual(events, ["ask", "approved", "execute"]);
+
+  // Cancel prevents execution
+  const cancelled = setup({ name: "Pay now", mode: "never", allow: false });
+  let ran = false;
+  await cancelled.guard.observe("frame");
+  await assert.rejects(
+    cancelled.guard.before({ ...middle }, async () => {}).then(() => {
+      ran = true;
+    }),
+    /Action cancelled/,
+  );
+  assert.equal(ran, false);
+
+  // Emergency stop (guard.reset) aborts pending approval and blocks execution
+  const stopped = setup({ name: "Delete", mode: "never" });
+  let abortedDuringAsk = false;
+  stopped.guard.approve = async (proposal) => {
+    stopped.guard.reset();
+    abortedDuringAsk = proposal.signal.aborted;
+    return true;
+  };
+  await stopped.guard.observe("frame");
+  await assert.rejects(
+    stopped.guard.before({ ...middle }, async () => {}),
+    (err) => err.name === "AbortError",
+  );
+  assert.equal(abortedDuringAsk, true);
+
+  // Approval is never reused for another action
+  const reuse = setup({ name: "Send", mode: "never" });
+  await reuse.guard.observe("frame");
+  await reuse.guard.before({ ...middle }, async () => {});
+  assert.equal(reuse.asked.length, 1);
+  await reuse.guard.before({ ...middle }, async () => {});
+  assert.equal(reuse.asked.length, 2);
 });
 
 test("a numbered choice and a saved workflow still ask every time", async () => {

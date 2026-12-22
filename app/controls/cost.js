@@ -74,6 +74,7 @@ const latin = {
     "publish",
     "share",
     "submit",
+    "upload",
     "tweet",
     "invite",
     "enviar",
@@ -106,6 +107,16 @@ const latin = {
     "deploy",
     "merge",
     "i agree",
+    "change password",
+    "reset password",
+    "turn off",
+    "disable",
+    "revoke",
+    "sign out",
+    "log out",
+    "factory reset",
+    "security settings",
+    "two-factor",
   ],
 };
 const unspaced = {
@@ -158,6 +169,7 @@ function submits(step, app) {
 }
 function key(step, app, platform) {
   const chord = step.text.toLowerCase();
+  if (/^(?:printscreen|prtsc|meta\+shift\+[sr])$/.test(chord)) return "record";
   if (chord === "enter" || chord === "space") return submits(step, app);
   if (chord === "shift+enter") return null;
   if (/\+enter$/.test(chord)) return "send";
@@ -181,12 +193,47 @@ function key(step, app, platform) {
   return editing.test(chord) || commands.test(chord) ? null : "unknown";
 }
 
+const knownActions = new Set([
+  "wait",
+  "label",
+  "box",
+  "line",
+  "move",
+  "scroll",
+  "open",
+  "focus",
+  "select_file",
+  "click",
+  "double_click",
+  "right_click",
+  "press",
+  "type",
+  "record",
+  "copy_region",
+  "save_screenshot",
+  "attach_file",
+  "gmail_compose",
+  "close_window",
+  "close_tab",
+  "minimize_window",
+  "maximize_window",
+  "restore_window",
+  "snap_left",
+  "snap_right",
+  "new_tab",
+  "browser_reload",
+]);
+
 // Returns why this step could cost something, or null if it couldn't.
 function cost(step, { item, app, platform = process.platform } = {}) {
   const found = [];
   const { action } = step;
-  if (action === "record") found.push("record");
-  if (action === "close_tab") found.push("unknown");
+  if (!knownActions.has(action)) found.push("unknown");
+  if (["record", "save_screenshot", "copy_region"].includes(action))
+    found.push("record");
+  if (["attach_file", "gmail_compose"].includes(action)) found.push("send");
+  if (action === "close_tab" || action === "close_window")
+    found.push("unknown");
   if (declared.includes(step.effect)) found.push(step.effect);
   if (action === "click" || action === "double_click") {
     if (named(step.target) === "send") found.push("send");
