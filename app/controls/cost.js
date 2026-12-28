@@ -247,7 +247,7 @@ function costs(step, { item, app, platform = process.platform } = {}) {
     else if (!item?.name?.trim()) found.push("unknown");
   }
   if (action === "press") found.push(key(step, app, platform));
-  if (action === "type" && /[\\r\\n]/.test(step.text))
+  if (action === "type" && /[\r\n]/.test(step.text))
     found.push(submits(step, app));
   return [...order, "unknown"].filter((kind) => found.includes(kind));
 }

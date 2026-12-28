@@ -122,6 +122,7 @@ class Guard {
     delay = wait,
     reviewMode = () => "all",
     scope = () => null,
+    platform = process.platform,
     front = () => null,
     activeWindow = () => null,
   }) {
@@ -135,6 +136,7 @@ class Guard {
       delay,
       reviewMode,
       scope,
+      platform,
       front,
       activeWindow,
     });
@@ -410,6 +412,7 @@ class Guard {
       usePointer = false,
       retargeted = false,
       claim,
+      workflow = false,
     } = {},
   ) {
     const { signal, observation } = this;
@@ -450,13 +453,16 @@ class Guard {
     if (step.action === "type") {
       const secret = secretText(step.text, requestScope?.text);
       if (secret) throw handoff(secret);
-      secureField = this.access.run?.("secure");
+      if (this.platform === "win32")
+        secureField = this.access.run?.("secure");
     }
     await check();
     const frame = observation?.frame ?? (await this.read());
     signal.throwIfAborted();
     if (!frame) stale();
-    if ((await secureField) === true) throw handoff("field");
+    // Fail closed on Windows: false is the only result that permits typing.
+    if (this.platform === "win32" && (await secureField) !== false)
+      throw handoff("field");
     signal.throwIfAborted();
     if (!observation && !this.observation)
       this.observation = { frame, map: null, window: this.activeWindow() };
