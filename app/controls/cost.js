@@ -236,7 +236,7 @@ function costs(step, { item, app, platform = process.platform } = {}) {
   if (action === "close_tab" || action === "close_window")
     found.push("unknown");
   if (declared.includes(step.effect)) found.push(step.effect);
-  if (["click", "double_click", "right_click"].includes(action)) {
+  if (action === "click" || action === "double_click") {
     const calculator = calculators.test(app?.id || "");
     let said = named(step.target);
     if (said === "delete" && calculator) said = null;
