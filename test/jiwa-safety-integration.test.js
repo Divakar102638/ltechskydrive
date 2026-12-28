@@ -95,3 +95,45 @@ test("a dictated password is handed to the user without copying it into the erro
       !error.recover.includes("hunter22"),
   );
 });
+
+
+test("Windows secure probe waits for the active control snapshot", async () => {
+  const order = [];
+  let releaseSnapshot;
+  const snapshot = new Promise((resolve) => { releaseSnapshot = resolve; });
+  const access = {
+    close() {},
+    async run(method) {
+      order.push(method);
+      if (method === "snapshot") {
+        await snapshot;
+        return { window: "w", controls: [] };
+      }
+      if (method === "secure") return false;
+      return null;
+    },
+  };
+  const guard = new Guard({
+    platform: "win32",
+    access,
+    bounds: () => ({ x: 0, y: 0, width: 100, height: 100 }),
+    read: async () => "frame",
+    patchMatches: () => true,
+    approve: async () => false,
+    delay: async () => {},
+    reviewMode: () => "never",
+    scope: () => null,
+    front: () => ({ id: "notepad.exe", name: "Notepad" }),
+    activeWindow: () => "w",
+  });
+  await guard.observe("frame");
+  const pending = guard.before(
+    { action: "type", text: "hello" },
+    async () => {},
+  );
+  await new Promise(setImmediate);
+  assert.deepEqual(order, ["snapshot"]);
+  releaseSnapshot();
+  await pending;
+  assert.deepEqual(order, ["snapshot", "secure"]);
+});

@@ -453,8 +453,13 @@ class Guard {
     if (step.action === "type") {
       const secret = secretText(step.text, requestScope?.text);
       if (secret) throw handoff(secret);
-      if (this.platform === "win32")
+      if (this.platform === "win32") {
+        // The warm Windows UIA reader is shared with the control snapshot.
+        // Let that read finish before asking it to inspect focused-field state.
+        if (observation?.map) await observation.map;
+        signal.throwIfAborted();
         secureField = this.access.run?.("secure");
+      }
     }
     await check();
     const frame = observation?.frame ?? (await this.read());
