@@ -465,8 +465,13 @@ class Guard {
     const frame = observation?.frame ?? (await this.read());
     signal.throwIfAborted();
     if (!frame) stale();
-    // Fail closed on Windows: false is the only result that permits typing.
-    if (this.platform === "win32" && (await secureField) !== false)
+    // Fail closed only for a Windows text-entry operation: false is the
+    // only result that confirms the focused field is not a password field.
+    if (
+      step.action === "type" &&
+      this.platform === "win32" &&
+      (await secureField) !== false
+    )
       throw handoff("field");
     signal.throwIfAborted();
     if (!observation && !this.observation)

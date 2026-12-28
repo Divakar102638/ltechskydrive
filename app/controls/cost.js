@@ -244,7 +244,7 @@ function costs(step, { item, app, platform = process.platform } = {}) {
     let kind = named(item?.name);
     if (kind === "delete" && calculator) kind = null;
     if (kind) found.push(kind);
-    else if (!item?.name?.trim()) found.push("unknown");
+    else if (!item && step.effect !== "none") found.push("unknown");
   }
   if (action === "press") found.push(key(step, app, platform));
   if (action === "type" && /[\r\n]/.test(step.text))
