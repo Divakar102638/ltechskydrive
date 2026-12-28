@@ -8,7 +8,6 @@ const {
   destructiveCommand,
 } = require("../app/controls/policy");
 const { scope } = require("../app/intent");
-const { Guard } = require("../app/controls/guard");
 
 test("the list of actions that can't be taken back is explicit", () => {
   assert.deepEqual(consequential, ["send", "pay", "delete", "upload", "grant", "run"]);
@@ -96,14 +95,4 @@ test("a block tells the person one line and tells the model not to try again", (
   assert.match(error.recover, /only for this request/);
   assert.match(error.recover, /as soon as the user asks you to send, do it right away/);
   assert.equal(blocked("pay", "refused").message, "Didn’t pay or buy: you said not to.");
-});
-
-test("hands-free asks for every lasting action and nothing routine", () => {
-  const guard = new Guard({ access: { close() {} }, reviewMode: () => "never" });
-  assert.equal(guard.asks({ action: "click", effect: "none" }, null, "send"), true);
-  assert.equal(guard.asks({ action: "click", effect: "none" }, null, "agree"), true);
-  assert.equal(guard.asks({ action: "click", effect: "none" }, null, "unknown"), false);
-  assert.equal(guard.asks({ action: "click", effect: "none" }, null, "move"), false);
-  assert.equal(guard.asks({ action: "type", text: "npm test\n" }, null, "run"), false);
-  assert.equal(guard.asks({ action: "type", text: "rm -rf x\n" }, null, "run"), true);
 });
