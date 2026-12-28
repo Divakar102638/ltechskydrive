@@ -224,8 +224,9 @@ const knownActions = new Set([
   "browser_reload",
 ]);
 
-// Returns why this step could cost something, or null if it couldn't.
-function cost(step, { item, app, platform = process.platform } = {}) {
+// Returns every independently identified risk, in review priority order.
+// Local control and app facts come first; model-declared effects can only add risk.
+function costs(step, { item, app, platform = process.platform } = {}) {
   const found = [];
   const { action } = step;
   if (!knownActions.has(action)) found.push("unknown");
@@ -235,21 +236,23 @@ function cost(step, { item, app, platform = process.platform } = {}) {
   if (action === "close_tab" || action === "close_window")
     found.push("unknown");
   if (declared.includes(step.effect)) found.push(step.effect);
-  if (action === "click" || action === "double_click") {
-    if (named(step.target) === "send") found.push("send");
+  if (["click", "double_click", "right_click"].includes(action)) {
+    const calculator = calculators.test(app?.id || "");
+    let said = named(step.target);
+    if (said === "delete" && calculator) said = null;
+    if (said) found.push(said);
     let kind = named(item?.name);
-    if (kind === "delete" && calculators.test(app?.id || "")) kind = null;
+    if (kind === "delete" && calculator) kind = null;
     if (kind) found.push(kind);
-    // Nothing on this computer or in the request says what this click does.
-    else if (!item && step.effect !== "none") found.push("unknown");
+    else if (!item?.name?.trim()) found.push("unknown");
   }
   if (action === "press") found.push(key(step, app, platform));
-  if (action === "type" && /[\r\n]/.test(step.text))
+  if (action === "type" && /[\\r\\n]/.test(step.text))
     found.push(submits(step, app));
-  return (
-    order.find((kind) => found.includes(kind)) ||
-    (found.includes("unknown") ? "unknown" : null)
-  );
+  return [...order, "unknown"].filter((kind) => found.includes(kind));
+}
+function cost(step, context) {
+  return costs(step, context)[0] ?? null;
 }
 
 // A video playing on this computer could say “Allow”. Money, deletion and
@@ -260,4 +263,4 @@ function needsHand(step, kind, item) {
     (step.action.includes("click") && !item)
   );
 }
-module.exports = { cost, effects, named, needsHand };
+module.exports = { cost, costs, effects, named, needsHand };

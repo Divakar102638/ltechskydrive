@@ -305,3 +305,29 @@ test("Windows cannot proceed after cancellation during an async check", async ()
   assert.equal(await result, false);
   assert.equal(child.lines.length, 1);
 });
+
+
+test("Windows secure probe returns only a boolean result", async () => {
+  const calls = [];
+  const reader = {
+    async query(request, signal, limit) {
+      calls.push({ request, signal: !!signal, limit });
+      return { window, secure: true };
+    },
+  };
+  const adapter = createAdapter(() => {
+    throw Error("secure must use the read-only helper");
+  }, reader);
+  assert.equal(await adapter.secure(), true);
+  assert.deepEqual(calls[0].request, {
+    self: process.pid, tabs: true, probe: "secure",
+  });
+  assert.equal(calls[0].limit, 2400);
+
+  reader.query = async () => ({ window, secure: false });
+  assert.equal(await adapter.secure(), false);
+  reader.query = async () => ({ window, secure: "true" });
+  assert.equal(await adapter.secure(), null);
+  reader.query = async () => null;
+  assert.equal(await adapter.secure(), null);
+});

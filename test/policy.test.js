@@ -8,6 +8,7 @@ const {
   destructiveCommand,
 } = require("../app/controls/policy");
 const { scope } = require("../app/intent");
+const { cost, costs } = require("../app/controls/cost");
 
 test("the list of actions that can't be taken back is explicit", () => {
   assert.deepEqual(consequential, ["send", "pay", "delete", "upload", "grant", "run"]);
@@ -95,4 +96,15 @@ test("a block tells the person one line and tells the model not to try again", (
   assert.match(error.recover, /only for this request/);
   assert.match(error.recover, /as soon as the user asks you to send, do it right away/);
   assert.equal(blocked("pay", "refused").message, "Didn’t pay or buy: you said not to.");
+});
+
+
+test("costs keeps every independently detected risk", () => {
+  const step = { action: "click", target: "Send", effect: "pay", x: 5, y: 5 };
+  assert.deepEqual(costs(step, { item: { name: "Delete" } }), [
+    "pay", "delete", "send",
+  ]);
+  assert.equal(cost(step, { item: { name: "Delete" } }), "pay");
+  assert.deepEqual(costs({ action: "close_window" }), ["unknown"]);
+  assert.deepEqual(costs({ action: "save_screenshot" }), ["record"]);
 });

@@ -391,6 +391,12 @@ public sealed class ActiveWindow {
     }
   }
 
+  // Only whether the focused control masks its contents. Never read the value.
+  public bool SecureFocus() {
+    var field = AutomationElement.FocusedElement;
+    return field != null && field.Current.ProcessId == owner && field.Current.IsPassword;
+  }
+
   public bool Press() {
     object pattern;
     if (target == null || controls.Count != 1 || controls[0].role != "button" ||
@@ -419,6 +425,11 @@ if ($request.tabs -or $request.lookup) {
         }
         if (!$view.Active()) { throw 'changed' }
         $writer.WriteLine((ConvertTo-Json -InputObject $view -Depth 4 -Compress))
+      } elseif ($request.probe -eq "secure") {
+        $secure = $view.SecureFocus()
+        if (!$view.Active()) { throw 'changed' }
+        $writer.WriteLine((ConvertTo-Json -InputObject @{window=$view.window; secure=$secure} -Compress))
+        $secure = $null
       } else {
         $newTab = $null
         if ($request.probe -eq "new-tab") { $newTab = $view.BrowserButton($false) }
@@ -654,6 +665,17 @@ function createAdapter(start = process.platform === "win32" && spawn, reader) {
     snapshot: (options) => run("snapshot", options),
     matches: (options) => run("matches", options),
     press: (options) => run("press", options),
+    // True only when Windows reports a focused password field; null means unknown.
+    secure: async ({ signal } = {}) => {
+      if (!reader || signal?.aborted) return null;
+      const reply = await reader.query(
+        { self: process.pid, tabs: true, probe: "secure" },
+        signal,
+        2400,
+      );
+      if (signal?.aborted || !reply?.window) return null;
+      return typeof reply.secure === "boolean" ? reply.secure : null;
+    },
   };
 }
 
