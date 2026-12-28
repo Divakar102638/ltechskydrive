@@ -13,7 +13,8 @@
     "dist": "electron-builder --publish never",
     "verify:win": "node scripts/verify-windows-package.js",
     "check": "node --test",
-    "audit:deps": "node scripts/check-dependencies.js && npm audit --include=dev --include=optional --include=peer --audit-level=moderate && npm audit signatures"
+    "audit:deps": "node scripts/check-dependencies.js && npm audit --include=dev --include=optional --include=peer --audit-level=moderate && npm audit signatures",
+    "verify:update": "node scripts/verify-update.js"
   },
   "build": {
     "appId": "com.ltech.opensky",
