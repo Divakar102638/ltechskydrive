@@ -8,7 +8,9 @@ const {
   aim,
   nameScore,
 } = require("./map");
-const { cost, needsHand } = require("./cost");
+const { cost, costs, needsHand } = require("./cost");
+const { consequence, decide, blocked } = require("./policy");
+const { secretText, handoff } = require("./secrets");
 const { expectation, verifyGoal, buttonRenamed } = require("../evidence");
 const renamed = "Clicked once. The button label changed.";
 
@@ -119,6 +121,7 @@ class Guard {
     showLabel,
     delay = wait,
     reviewMode = () => "all",
+    scope = () => null,
     front = () => null,
     activeWindow = () => null,
   }) {
@@ -131,20 +134,19 @@ class Guard {
       showLabel,
       delay,
       reviewMode,
+      scope,
       front,
       activeWindow,
     });
     this.reset();
   }
-  asks(step, item, kind) {
+  asks(step, item, kind, asked = false) {
     const mode = this.reviewMode();
-    // Sending and numbered selections always require explicit approval,
-    // including in hands-free mode. A preference cannot waive this safety gate.
-    if (kind || step.effect === "send" || item?.number != null)
-      return true;
-    // Hands-free may waive ordinary interaction prompts, never sensitive ones.
+    // Keep OpenSky's existing review of every classified risk. Only the
+    // policy's explicitly permitted reversible delete may skip a hands-free ask.
+    if (kind && !asked) return true;
+    if (step.effect === "send" || item?.number != null) return true;
     if (mode === "never") return false;
-    // Ask when a mistake would pay, send, delete, move or record something.
     if (mode === "matters") return !!kind;
     if (mode === "clicks")
       return step.action.includes("click") || step.action === "close_tab";
@@ -161,6 +163,8 @@ class Guard {
     // Words typed for one request must never appear in a question about another.
     this.typed = null;
     this.typedBefore = false;
+    this.line = "";
+    this.lineApp = null;
   }
   get signal() {
     return this.controller.signal;
@@ -170,6 +174,8 @@ class Guard {
   // typing twice, because the last words may be only part of the message.
   wrote(text) {
     const app = this.front();
+    this.line = app && this.lineApp === app.id ? this.line + text : String(text ?? "");
+    this.lineApp = app?.id ?? null;
     const again = this.typedBefore;
     this.typedBefore = true;
     this.typed = null;
@@ -181,6 +187,11 @@ class Guard {
       text,
       at: performance.now(),
     };
+  }
+  command(step) {
+    const app = this.front();
+    const before = app && this.lineApp === app.id ? this.line : "";
+    return step.action === "type" ? before + (step.text || "") : before;
   }
   // Look again right before the question. The person may have moved to another
   // window of the same app since the last screen was read.
@@ -431,18 +442,53 @@ class Guard {
     }
     const review = needsReview(step, item);
     if (!click && !review) return {};
+
+    // Never type a detected secret or type into a Windows password field.
+    // The probe reports only IsPassword; it never reads the field value.
+    const requestScope = workflow ? null : this.scope();
+    let secureField = null;
+    if (step.action === "type") {
+      const secret = secretText(step.text, requestScope?.text);
+      if (secret) throw handoff(secret);
+      secureField = this.access.run?.("secure");
+    }
     await check();
     const frame = observation?.frame ?? (await this.read());
     signal.throwIfAborted();
     if (!frame) stale();
+    if ((await secureField) === true) throw handoff("field");
+    signal.throwIfAborted();
     if (!observation && !this.observation)
       this.observation = { frame, map: null, window: this.activeWindow() };
-    // A saved sequence can outlive the connection for which someone
-    // reduced model prompts. Always review its sensitive steps.
+
+    // Assess every independently detected risk against the person's request.
     const app = review ? this.front() : null;
-    const kind = review ? cost(step, { item, app }) : null;
+    const risks = review ? costs(step, { item, app }) : [];
+    const kind = risks[0] ?? null;
+    let ask = false;
+    let go = false;
+    const command = risks.includes("run") ? this.command(step) : "";
+    const independent = { ...step, effect: "none" };
+    const checks = risks.length > 1 && risks.includes(step.effect)
+      ? [...risks.filter((risk) => risk !== step.effect), step.effect]
+      : risks;
+    for (const risk of checks) {
+      // Opening a Gmail compose window is not itself sending an email.
+      if (step.action === "gmail_compose" && risk === "send") continue;
+      const lasting = consequence(independent, risk, { command });
+      if (!lasting) continue;
+      const verdict = decide(lasting, requestScope, {
+        handsFree: this.reviewMode() === "never",
+        step,
+        item,
+      });
+      if (verdict.decision === "block")
+        throw blocked(lasting, verdict.why);
+      ask ||= verdict.decision === "ask";
+      go ||= verdict.decision === "go";
+    }
     let reviewed = false;
-    if (review && (requireReview || this.asks(step, item, kind))) {
+    if (review && (requireReview || ask || this.asks(step, item, kind, go))) {
       reviewed = true;
       const typed = this.typed;
       const words = await this.written(app, item);
@@ -625,6 +671,10 @@ class Guard {
     if (!mutates(step)) return "";
     // Any other input can send the words or open another conversation.
     if (!["type", "scroll"].includes(step.action)) this.typed = null;
+    if (step.action !== "type") {
+      this.line = "";
+      this.lineApp = null;
+    }
     const { signal, observation } = this;
     if (!observation) return "";
     const next = async () => {

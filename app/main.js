@@ -110,6 +110,8 @@ const {
   missedClick,
   renamed,
 } = require("./controls/guard");
+const { scope: requestScope } = require("./intent");
+const { decide, blocked } = require("./controls/policy");
 const { humanPath, settleBeforeClick, wheelPath } = require("./motion");
 const { Answer } = require("./controls/answer");
 const { frontApp } = require("./controls/front");
@@ -575,6 +577,7 @@ const guard = new Guard({
     return allowed;
   },
   reviewMode,
+  scope: () => requestScope(request),
   patchMatches: comparePatch,
 });
 // Jiwa is hands-free unless someone chose to review actions in Settings.
@@ -2250,6 +2253,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           : await guard.before(s, check, {
               retargeted,
               claim,
+              workflow: !!resolveStep,
               requireReview:
                 s.visualOnly === true ||
                 (!!resolveStep && reviewMode() !== "never") ||
@@ -2461,6 +2465,12 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         const file = await taskFiles.verified(selected);
         if (process.platform !== "win32")
           throw Error("Choose the selected file in the browser upload dialog.");
+        const upload = decide(
+          "upload",
+          resolveStep ? null : requestScope(request),
+        );
+        if (upload.decision === "block")
+          throw blocked("upload", upload.why);
         const attach = windowsChooser();
         // Always confirm before attaching or uploading a file, even in hands-free mode.
         {
@@ -3101,6 +3111,10 @@ async function recoverChange(
   if (localOnly || token !== epoch || guard.signal.aborted) return null;
   const handsFree = reviewMode() === "never";
   const skipped = remaining ? " Remaining actions were skipped." : "";
+  if (error?.blocked) {
+    stepNote(error.message);
+    return error.recover + skipped;
+  }
   // Hands-free, or asked only about what matters: nothing was sent, so the
   // model looks again and tries another way. Nobody is asked to click anything.
   if (
