@@ -112,6 +112,10 @@ const {
 } = require("./controls/guard");
 const { scope: requestScope } = require("./intent");
 const { decide, blocked } = require("./controls/policy");
+const { emailRequest, verified: verifiedDraft, SentDrafts } = require("./controls/email");
+const { controlMap } = require("./controls/map");
+const sentDrafts = new SentDrafts();
+const emailSteps = new WeakMap();
 const { humanPath, settleBeforeClick, wheelPath } = require("./motion");
 const { Answer } = require("./controls/answer");
 const { frontApp } = require("./controls/front");
@@ -1588,7 +1592,24 @@ function progress(text) {
   ui("answering", text);
 }
 let executing;
+function gmailVoiceRequest(text) {
+  if (
+    !voice ||
+    reviewMode() !== "never" ||
+    process.platform !== "win32" ||
+    !emailRequest(text)
+  )
+    return false;
+  const app = frontApp();
+  // The local UI Automation draft probe below verifies mail.google.com;
+  // frontApp supplies only the browser process identity, not page contents.
+  return /^(chrome|msedge|brave)(\\.exe)?$/i.test(app?.id || "");
+}
 function spokenDesktop(text) {
+  if (gmailVoiceRequest(text)) {
+    request = text;
+    return { kind: "send_draft", window: guard.activeWindow() };
+  }
   const direct = desktopRequest(text);
   if (direct) return direct;
   const step = shortcuts.peek(text, config.language);
@@ -1596,6 +1617,48 @@ function spokenDesktop(text) {
 }
 async function performDesktop(task) {
   const token = epoch;
+  if (task.kind === "send_draft") {
+    const asked = request;
+    const current = () =>
+      token === epoch &&
+      voice &&
+      request === asked &&
+      !!task.window &&
+      guard.activeWindow() === task.window &&
+      gmailVoiceRequest(asked);
+    if (!current())
+      throw Error("The Gmail window changed. Ask again.");
+    const draft = await guard.access.run("draft");
+    if (!current())
+      throw Error("The Gmail window changed. Ask again.");
+    const bounds = guard.bounds();
+    const item =
+      draft && bounds &&
+      controlMap({ window: draft.window, controls: [draft.control] }, bounds)[0];
+    if (!item)
+      throw Error("I couldn't identify one Gmail Send button. Open one draft and try again.");
+    const verified = verifiedDraft(draft);
+    if (verified && sentDrafts.has(draft))
+      throw Error("This draft may already have been sent. Check Sent.");
+    await guard.select(item);
+    if (!current())
+      throw Error("The Gmail window changed. Ask again.");
+    const step = {
+      action: "click",
+      x: item.x,
+      y: item.y,
+      target: "Send",
+      effect: "send",
+    };
+    emailSteps.set(step, { draft: verified ? draft : null, current });
+    const batch = [step];
+    modelBatches.add(batch);
+    acted = true;
+    const result = await runBatch(batch, false);
+    return guard.unverified || uncertain(result)
+      ? "Send was not confirmed. Check Gmail Sent before trying again."
+      : "Clicked Send. Check Gmail Sent before trying again.";
+  }
   if (!choice.accept(task))
     return "That selection expired. Which control should I use?";
   if (task.kind === "studio") {
@@ -2163,7 +2226,8 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
       ) {
         // A zoom-confirmed label has no native control to snap to. Do not
         // shift it to a neighbouring control with a similar name.
-        if (!(resolveStep && s.visualOnly)) s = await guard.aim(s);
+        if (!emailSteps.has(s) && !(resolveStep && s.visualOnly))
+          s = await guard.aim(s);
         if (token !== epoch) throw Error("Cancelled");
       }
       const pointerInput = a.includes("click") || a === "scroll";
@@ -2254,6 +2318,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
               retargeted,
               claim,
               workflow: !!resolveStep,
+              email: emailSteps.get(s),
               requireReview:
                 s.visualOnly === true ||
                 (!!resolveStep && reviewMode() !== "never") ||
@@ -2879,6 +2944,11 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
             alignWindowsPointer(last, current, screen, driver.move, mode);
         }
         if (driver.pressing?.()) throw Error("Paused · You took control");
+        if (before.email) {
+          if (!(await before.email.current()))
+            throw new Changed("The Gmail draft changed. Nothing was sent.");
+          if (before.email.draft) sentDrafts.claim(before.email.draft);
+        }
         claim(before.target?.control);
         inputSent = true;
         await driver.click(

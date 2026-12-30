@@ -11,6 +11,7 @@ const {
 const { cost, costs, needsHand } = require("./cost");
 const { consequence, decide, blocked } = require("./policy");
 const { secretText, handoff } = require("./secrets");
+const { sameDraft, verified: verifiedDraft } = require("./email");
 const { expectation, verifyGoal, buttonRenamed } = require("../evidence");
 const renamed = "Clicked once. The button label changed.";
 
@@ -213,6 +214,19 @@ class Guard {
     await this.map();
     return (await this.looked) === window;
   }
+  async matchesDraft(email, point) {
+    const { signal } = this;
+    for (const wait of [0, 100]) {
+      if (wait) await this.delay(wait);
+      signal.throwIfAborted();
+      if (!(await email.current())) return false;
+      const draft = await this.access.run("draft", point ? { point } : undefined);
+      signal.throwIfAborted();
+      if (!(await email.current())) return false;
+      if (draft != null) return sameDraft(email.draft, draft);
+    }
+    return false;
+  }
   map() {
     const bounds = this.bounds();
     const snapshot = bounds
@@ -413,6 +427,7 @@ class Guard {
       retargeted = false,
       claim,
       workflow = false,
+      email,
     } = {},
   ) {
     const { signal, observation } = this;
@@ -503,8 +518,20 @@ class Guard {
       ask ||= verdict.decision === "ask";
       go ||= verdict.decision === "go";
     }
+    if (email) {
+      if (
+        workflow ||
+        step.action !== "click" ||
+        kind !== "send" ||
+        !item ||
+        typeof email.current !== "function" ||
+        !(await email.current())
+      )
+        stale(true);
+      if (email.draft && !verifiedDraft(email.draft)) stale(true);
+    }
     let reviewed = false;
-    if (review && (requireReview || ask || this.asks(step, item, kind, go))) {
+    if (review && (email || requireReview || ask || this.asks(step, item, kind, go))) {
       reviewed = true;
       const typed = this.typed;
       const words = await this.written(app, item);
@@ -517,7 +544,8 @@ class Guard {
         kind,
         app,
         words,
-        hand: needsHand(step, kind, item),
+        ...(email?.draft ? { email: email.draft } : {}),
+        hand: (!!email && !email.draft) || needsHand(step, kind, item),
       };
       if (!(await this.approve(proposal))) throw Error("Action cancelled");
       signal.throwIfAborted();
@@ -530,6 +558,10 @@ class Guard {
       if (words && !(await this.inWindow(await typed.window, item)))
         stale(true);
       signal.throwIfAborted();
+    }
+    if (email) {
+      if (!(await email.current())) stale(true);
+      if (email.draft && !(await this.matchesDraft(email))) stale(true);
     }
     // Windows binds Close to a specific native window and rechecks its
     // handle before posting SC_CLOSE. A moving page is still that window.
@@ -602,7 +634,7 @@ class Guard {
       }
       return { pressed: true };
     }
-    return { frame, target: item.target, reviewed };
+    return { frame, target: item.target, reviewed, ...(email ? { email } : {}) };
   }
   // Look at the current screen again and find the control the model named.
   // Only a named, unambiguous match close to the model's point counts, and
