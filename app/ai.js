@@ -138,9 +138,22 @@ const services = [
       },
     ],
   },
+  {
+    // AI/ML API keys have no unique prefix, so users choose this service by name.
+    name: "AI/ML API",
+    keyPage: "aimlapi",
+    models: [
+      {
+        connection: "aimlapi",
+        id: "openai/gpt-6.1-terra",
+        name: "GPT-6.1 Terra",
+        detail: terra,
+      },
+    ],
+  },
 ];
 // Services whose whole catalogue can be browsed one level down.
-const browsable = ["openrouter", "vercel", "deepseek", "trustedrouter"];
+const browsable = ["openrouter", "vercel", "deepseek", "trustedrouter", "aimlapi"];
 const chatModels = [
   {
     id: "gpt-6.1-terra",

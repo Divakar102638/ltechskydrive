@@ -20,6 +20,12 @@ const checks = {
 checks.api = checks.openai;
 checks.google = checks.gemini;
 checks.routerlive = checks.openrouter;
+// TrustedRouter and AI/ML API publish their model lists without authentication.
+// Verify those keys with a minimal request instead.
+const probes = {
+  trustedrouter: "https://api.trustedrouter.com/v1/chat/completions",
+  aimlapi: "https://api.aimlapi.com/v1/chat/completions",
+};
 
 class Refused extends Error {
   constructor(text, values) {
@@ -32,7 +38,7 @@ async function checkKey(id, model, key, request = fetch) {
   const values = { service };
   // TrustedRouter lists its models to anyone, so only a real request can tell.
   const [url, header] = checks[id]?.(encodeURIComponent(model)) || [
-    "https://api.trustedrouter.com/v1/chat/completions",
+    probes[id] || probes.trustedrouter,
   ];
   const init = checks[id]
     ? {}
@@ -60,7 +66,9 @@ async function checkKey(id, model, key, request = fetch) {
   });
   response.body?.cancel().catch(() => {});
   const { status } = response;
-  if (status === 401 || (header && [400, 403].includes(status)))
+  // AI/ML API uses additional error statuses for invalid credentials.
+  const strict = id === "aimlapi";
+  if (status === 401 || ((header || strict) && [400, 403].includes(status)))
     throw new Refused(
       "{service} didn’t accept this key. Copy the whole key and try again.",
       values,
@@ -77,6 +85,11 @@ async function checkKey(id, model, key, request = fetch) {
     );
   if (status >= 500)
     throw new Refused("{service} isn’t answering. Try again soon.", values);
+  if (strict && !(status >= 200 && status < 300))
+    throw new Refused(
+      "{service} couldn’t use this key with that model. Check the key, or choose another model.",
+      values,
+    );
 }
 
 // Red on the left, blue on the right. Only a model that sees can say so.
