@@ -674,10 +674,16 @@ class Guard {
     signal.throwIfAborted();
     return { frame, target: found.item.target, step: next };
   }
-  async recheck({ target, frame, reviewed = false }, step, point) {
+  async recheck({ target, frame, reviewed = false, email }, step, point) {
     const { signal } = this;
     const window = this.observation?.window;
     if (window && this.activeWindow() !== window) stale(reviewed);
+    // The recipient, subject and private body fingerprint must still match
+    // after the user confirms and after the pointer reaches the Send button.
+    if (email) {
+      if (!(await email.current())) stale(true);
+      if (email.draft && !(await this.matchesDraft(email, point))) stale(true);
+    }
     if (target) {
       const verified = await this.access.run(
         "matches",

@@ -137,3 +137,62 @@ test("Windows secure probe waits for the active control snapshot", async () => {
   await pending;
   assert.deepEqual(order, ["snapshot", "secure"]);
 });
+
+
+test("verified Gmail draft is rechecked at the exact Send click point", async () => {
+  const { guard } = createGuard({ secure: false });
+  guard.observation = { window: "w" };
+  const point = { x: 31, y: 47 };
+  let checkedPoint;
+  let controlChecks = 0;
+  guard.matchesDraft = async (email, at) => {
+    checkedPoint = at;
+    return false;
+  };
+  guard.access.run = async () => {
+    controlChecks++;
+    return true;
+  };
+  const email = {
+    draft: {
+      window: "a".repeat(64),
+      identity: "b".repeat(64),
+      fingerprint: "c".repeat(64),
+      sender: "owner@example.com",
+      recipients: ["person@example.com"],
+      subject: "Invoice review",
+    },
+    current: async () => true,
+  };
+  await assert.rejects(
+    guard.recheck(
+      {
+        target: { window: "w", control: {} },
+        frame: "frame",
+        reviewed: true,
+        email,
+      },
+      { action: "click", target: "Send" },
+      point,
+    ),
+  );
+  assert.deepEqual(checkedPoint, point);
+  assert.equal(controlChecks, 0);
+});
+
+test("manual Gmail fallback still requires the same active window", async () => {
+  const { guard } = createGuard({ secure: false });
+  guard.observation = { window: "w" };
+  let checks = 0;
+  guard.access.run = async () => {
+    checks++;
+    return true;
+  };
+  const email = { draft: null, current: async () => true };
+  await guard.recheck(
+    { target: { window: "w", control: {} }, frame: "frame", email },
+    { action: "click", target: "Send" },
+    { x: 20, y: 30 },
+  );
+  assert.equal(checks, 1);
+});
