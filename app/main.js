@@ -1594,6 +1594,91 @@ function progress(text) {
   ui("answering", text);
 }
 let executing;
+function canNavigate() {
+  return (
+    process.platform === "win32" &&
+    voice &&
+    !muted &&
+    !reviewing() &&
+    reviewMode() === "never" &&
+    !attempts.unknown &&
+    !planProgress?.running &&
+    !numbers.active &&
+    !choice.task
+  );
+}
+async function navigateEarly({ kind, name }, signal, foreground) {
+  const token = epoch;
+  const check = () => {
+    signal.throwIfAborted();
+    if (
+      token !== epoch ||
+      !canNavigate() ||
+      driver.typing() ||
+      driver.pressing?.() ||
+      bar.isFocused()
+    )
+      throw Error("Navigation interrupted.");
+  };
+  check();
+  if (
+    !foreground ||
+    driver.active() !== foreground ||
+    require("./live-navigation").destination(name) !== kind
+  )
+    throw Error("The active window changed. I stopped navigation.");
+  if (kind === "app") {
+    await performSingle({
+      kind: "local",
+      step: { action: "open", text: name },
+    });
+    check();
+    if (!matchesApp(name, frontApp("win32", !!storeId(name))))
+      throw Error("I couldn't verify that " + name + " is in front.");
+    return;
+  }
+  // The parser only emits a fixed local site name. No model-supplied URL,
+  // address-bar typing, clicks, or sends are allowed on this early path.
+  const url = require("./workspace").siteURL(name);
+  if (!url?.startsWith("https://"))
+    throw Error("Unknown destination. I stopped navigation.");
+  const browser = browserName(frontApp()?.id);
+  const before = browser ? await tabReader.read() : null;
+  check();
+  if (
+    driver.active() !== foreground ||
+    (browser && !before?.tabs?.some((t) => t.selected))
+  )
+    throw Error("I couldn't verify the current browser tab.");
+  await shell.openExternal(url);
+  const until = performance.now() + 5000;
+  while (performance.now() < until) {
+    check();
+    const front = frontApp();
+    if (browserName(front?.id)) {
+      const view = await tabReader.read();
+      check();
+      const tab = view?.tabs?.find((t) => t.selected);
+      if (
+        tab?.id &&
+        (!before ||
+          before.window !== view.window ||
+          (driver.active() === foreground &&
+            !before.tabs.some((t) => t.id === tab.id)))
+      ) {
+        return async () => {
+          const current = await tabReader.read();
+          return (
+            current?.window === view.window &&
+            current.tabs.some((t) => t.selected && t.id === tab.id)
+          );
+        };
+      }
+    }
+    await delay(100);
+  }
+  throw Error("I couldn't confirm that " + name + " opened. Check the browser.");
+}
 function gmailVoiceRequest(text) {
   if (
     !voice ||
@@ -3322,6 +3407,14 @@ function connect(voiceSession = false) {
     cancel,
     shortcuts,
     desktopRequest: spokenDesktop,
+    canNavigate,
+    navigateEarly,
+    localSpeech:
+      !app.isPackaged &&
+      process.platform === "win32" &&
+      reviewMode() === "never"
+        ? require("./live-speech").startLiveSpeech
+        : undefined,
     performDesktop,
     prepareTabs: () => tabReader?.prepare(),
     activeTarget:
