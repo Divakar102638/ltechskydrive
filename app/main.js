@@ -3636,6 +3636,7 @@ ipcMain.on("hide", (event) => {
 });
 // Only the bar's microphone speaks to the AI.
 const { loudness } = require("./wave");
+const { resamplePcm16 } = require("./pcm");
 let lastMeter = 0;
 ipcMain.on("audio", (event, bytes) => {
   if (!bar || bar.isDestroyed() || event.sender !== bar.webContents) return;
@@ -3671,6 +3672,8 @@ ipcMain.on("audio", (event, bytes) => {
   // While a question is open, nothing said reaches the AI.
   if (reviewing()) answer?.audio(bytes);
   else {
+    const localPcm = resamplePcm16(bytes, live?.rate || 24000, 16000);
+    if (localPcm) shadow?.push(localPcm);
     live?.audio(bytes);
     island?.level(bytes);
   }

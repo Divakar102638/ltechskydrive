@@ -10,6 +10,7 @@ const {
 } = require("./commands");
 const { matchLabel, readWords } = require("./pointing");
 const { isLoud } = require("./speech");
+const { resamplePcm16 } = require("./pcm");
 const { google, router } = require("./gemini-wire");
 const { liveModels } = require("./providers");
 const { operations: windowOps, windowTarget } = require("./window-control");
@@ -352,7 +353,7 @@ class Gemini {
       !this.turn?.preparing &&
       performance.now() >= (this.feedbackUntil || 0)
     )
-      this.recognizer?.push(data);
+      this.recognizer?.push(resamplePcm16(data, this.rate, 16000));
     // Some utterances get no server event at all. Use the 20 ms microphone
     // blocks only for feedback, never to authorize a desktop action.
     if (!this.turn && this.missed) {
