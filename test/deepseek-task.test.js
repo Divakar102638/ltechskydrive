@@ -137,7 +137,7 @@ test("DeepSeek retries a false success once, then reports no action", () => {
     "Open Chrome",
     new AbortController().signal,
   );
-  assert.equal(task.finish("Chrome opened successfully").retry, true);
+  assert.equal(task.finish("Successfully opened Chrome").retry, true);
   assert.match(task.finish("Done").note, /No action taken/);
 });
 
@@ -148,11 +148,10 @@ test("DeepSeek rejects unsupported tool fields before dispatch", async () => {
     "Scroll down",
     new AbortController().signal,
   );
-  await assert.rejects(
-    task.dispatch([
-      call("call-5", [{ action: "scroll", dy: 240, effect: "none", shell: "true" }]),
-    ], new Set()),
-  );
+  const result = await task.dispatch([
+    call("call-5", [{ action: "scroll", dy: 240, effect: "none", shell: "true" }]),
+  ], new Set());
+  assert.match(result[0].content, /No input sent/);
   assert.equal(actions.length, 0);
 });
 

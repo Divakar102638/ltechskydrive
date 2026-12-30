@@ -310,7 +310,7 @@ class DeepSeekTask {
         this.updatePrompt();
       }
       if (!more) break;
-      if (!independent) {
+      if (more) {
         this.deferred = true;
         if (jobs[i].steps.length > 1)
           results[i].content += " Only the first step ran. " + pending;
