@@ -82,18 +82,18 @@ test("leading known instructions only, keeping the original remainder", () => {
   }
 });
 test("Chrome and Gmail both start while speaking, stale model proposal is replaced with a fresh observation and remaining task", async (t) => {
-  const { bot, say, launched, actions, packets } = session(t);
+  const { bot, say, launched, actions, packets, done } = session(t);
   await bot.receive({ started: true });
   await say("Chrome");
   await say("kholo");
   assert.deepEqual(launched, []);
   await say(", Gmail");
-  assert.deepEqual(launched, ["chrome"]);
+  assert.deepEqual(launched, ["chrome"], JSON.stringify({ direct: bot.direct, ready: bot.ready, streaming: bot.streaming, canNavigate: bot.canNavigate?.(), parsed: parseNavigation("Chrome kholo, Gmail"), turn: bot.turn && { heard: bot.turn.heard, navigation: !!bot.turn.navigation, started: bot.turn.navigation?.started, failed: bot.turn.navigation?.failed, changed: bot.turn.navigation?.changed }, done }));
   await bot.receive({
     calls: [call("stale", { action: "open", text: "chrome" })],
   });
   await say(" kholo aur");
-  assert.deepEqual(launched, ["chrome", "gmail"]);
+  assert.deepEqual(launched, ["chrome", "gmail"], JSON.stringify({ heard: bot.turn?.heard, navigation: !!bot.turn?.navigation, started: bot.turn?.navigation?.started, failed: bot.turn?.navigation?.failed, changed: bot.turn?.navigation?.changed, done }));
   await say(" usmein draft karo");
   await say(phrase);
   assert.deepEqual(actions, []);
