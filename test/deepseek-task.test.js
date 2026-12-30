@@ -97,8 +97,8 @@ test("DeepSeek defers later steps until the next screenshot is checked", async (
 
 test("DeepSeek stops after OpenSky reports a policy block or secret handoff", async () => {
   for (const refusal of [
-    "Jiwa blocked this step and nothing was done.",
-    "Jiwa did not type this: it is a password.",
+    "OpenSky blocked this step and nothing was done.",
+    "OpenSky did not type this: it is a password.",
   ]) {
     const { value, actions } = client({
       act: async () => refusal,

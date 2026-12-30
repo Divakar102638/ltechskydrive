@@ -36,3 +36,10 @@ test("a dictated email body is typed, even if it mentions a PIN or password", ()
   // A dictated password is still the person's to type.
   assert.equal(secretText("hunter22", "ATM pin nahi, password hunter22 daal do"), "dictated");
 });
+
+test("secret handoff uses OpenSky wording and never repeats the secret", () => {
+  const error = handoff("field");
+  assert.match(error.message, /OpenSky never types/);
+  assert.match(error.recover, /OpenSky did not type this/);
+  assert.doesNotMatch(error.message + error.recover, /Jiwa/i);
+});

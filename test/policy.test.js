@@ -108,3 +108,9 @@ test("costs keeps every independently detected risk", () => {
   assert.deepEqual(costs({ action: "close_window" }), ["unknown"]);
   assert.deepEqual(costs({ action: "save_screenshot" }), ["record"]);
 });
+
+test("blocked action recovery uses OpenSky wording", () => {
+  const error = blocked("send", "no");
+  assert.match(error.recover, /^OpenSky blocked this step/);
+  assert.doesNotMatch(error.recover, /Jiwa/i);
+});

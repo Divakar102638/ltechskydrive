@@ -1,5 +1,5 @@
-// Jiwa never types a secret itself. A password, OTP, PIN, card number,
-// Aadhaar or PAN is the person's to enter: Jiwa hands the field over, waits,
+// OpenSky never types a secret itself. A password, OTP, PIN, card number,
+// Aadhaar or PAN is the person's to enter: OpenSky hands the field over, waits,
 // and carries on once it's filled. It never says the secret either.
 
 // Words that say the request carries a secret. “pin” and “pan” alone are
@@ -45,12 +45,12 @@ function secretText(text, request) {
   return null;
 }
 
-// The person sees one line. The model hears that Jiwa won't type it and
+// The person sees one line. The model hears that OpenSky won't type it and
 // must ask the person to, without repeating the secret.
 function handoff(why) {
-  return Object.assign(Error("This is yours to type: Jiwa never types passwords or codes."), {
+  return Object.assign(Error("This is yours to type: OpenSky never types passwords or codes."), {
     blocked: "secret",
-    recover: `Jiwa did not type this: ${why === "field" ? "the focused field is a password field" : "it is a password, code or ID number"}, and Jiwa never types or says secrets. Do not type it another way and never repeat it. Ask the user in one short line, in their language, to type it themselves (for example “Aap bhar do”), then wait for them and continue the task after they say it's done.`,
+    recover: `OpenSky did not type this: ${why === "field" ? "the focused field is a password field" : "it is a password, code or ID number"}, and OpenSky never types or says secrets. Do not type it another way and never repeat it. Ask the user in one short line, in their language, to type it themselves (for example “Aap bhar do”), then wait for them and continue the task after they say it's done.`,
   });
 }
 
