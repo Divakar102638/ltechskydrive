@@ -26,34 +26,34 @@ const failedStep =
 function joinSpeech(previous, chunk) {
   if (
     !previous ||
-    /^(?:type|write|dictate|likho|लिखो)(?:\s|$)/iu.test(previous)
+    /^(?:type|write|dictate|likho|लिखो)(?:\\s|$)/iu.test(previous)
   )
     return (previous || "") + chunk;
   const head = previous.trim(),
     next = chunk.trimStart();
   if (
     head &&
-    (next === head || next.toLowerCase().startsWith(head.toLowerCase() + " "))
+    (next === head ||
+      (next.toLowerCase().startsWith(head.toLowerCase()) &&
+        /^[\\s,;.!]/u.test(next.slice(head.length))))
   )
     return next;
-  if (/\s$/u.test(previous) || /^\s/u.test(chunk)) return previous + chunk;
-  // Some providers omit the space between complete words. Never add one
-  // inside an arbitrary name, dictated value or partial word.
+  if (/\\s$/u.test(previous) || /^\\s/u.test(chunk)) return previous + chunk;
   if (
-    /^(?:mat|nahi|nahin|don't|don’t|do not|and|then|aur|phir|मत|नहीं|और|फिर)(?:\s|$)/iu.test(
-      next,
-    ) ||
-    (/(?:^|\s)(?:scroll|new|naya|naye|tab|khol|kar|स्क्रॉल|नया|नए|टैब|खोल|कर)$/iu.test(
-      head,
-    ) &&
-      /^(?:up|down|upar|neeche|tab|khol|kholo|kar|karo|lo|do|ऊपर|नीचे|टैब|खोल|खोलो|कर|करो|दो|लो)(?:\s|[.!?।]|$)/iu.test(
-        next,
-      ))
+    /(?:^|\\s)(?:chrome|gmail|edge|brave|firefox|notepad|calculator|kholo|khol do|open)[,.]?$/i.test(head) &&
+    /^(?:kholo|khol|chrome|gmail|open|usme|usmein|draft)\\b/i.test(next)
+  )
+    return previous + " " + chunk;
+  // Some providers omit spaces between complete words. Only restore a
+  // boundary around known command words; never rewrite dictated values.
+  if (
+    /^(?:mat|nahi|nahin|don't|don’t|do not|and|then|aur|phir|मत|नहीं|और|फिर)(?:\\s|$)/iu.test(next) ||
+    (/(?:^|\\s)(?:scroll|new|naya|naye|tab|khol|kar|स्क्रॉल|नया|नए|टैब|खोल|कर)$/iu.test(head) &&
+      /^(?:up|down|upar|neeche|tab|khol|kholo|kar|karo|lo|do|ऊपर|नीचे|टैब|खोल|खोलो|कर|करो|दो|लो)(?:\\s|[.!?।]|$)/iu.test(next))
   )
     return previous + " " + chunk;
   return previous + chunk;
 }
-
 function quickVoiceRequest(task) {
   return (
     ["scroll", "new_tab", "browser_control"].includes(task?.kind) ||

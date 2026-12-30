@@ -88,12 +88,12 @@ test("Chrome and Gmail both start while speaking, stale model proposal is replac
   await say("kholo");
   assert.deepEqual(launched, []);
   await say(", Gmail");
-  assert.deepEqual(launched, ["chrome"], JSON.stringify({ direct: bot.direct, ready: bot.ready, streaming: bot.streaming, canNavigate: bot.canNavigate?.(), parsed: parseNavigation("Chrome kholo, Gmail"), turn: bot.turn && { heard: bot.turn.heard, navigation: !!bot.turn.navigation, started: bot.turn.navigation?.started, failed: bot.turn.navigation?.failed, changed: bot.turn.navigation?.changed }, done }));
+  assert.deepEqual(launched, ["chrome"]);
   await bot.receive({
     calls: [call("stale", { action: "open", text: "chrome" })],
   });
   await say(" kholo aur");
-  assert.deepEqual(launched, ["chrome", "gmail"], JSON.stringify({ heard: bot.turn?.heard, navigation: !!bot.turn?.navigation, started: bot.turn?.navigation?.started, failed: bot.turn?.navigation?.failed, changed: bot.turn?.navigation?.changed, done }));
+  assert.deepEqual(launched, ["chrome", "gmail"]);
   await say(" usmein draft karo");
   await say(phrase);
   assert.deepEqual(actions, []);
