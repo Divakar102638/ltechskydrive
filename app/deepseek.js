@@ -1,4 +1,5 @@
 const { WhisperGateway } = require("./vercel");
+const { DeepSeekTask } = require("./deepseek-task");
 const { validModel, hasCapability } = require("./providers");
 
 const base = "https://api.deepseek.com";
@@ -28,6 +29,13 @@ class DeepSeek extends WhisperGateway {
   // Thinking is on by default and would need reasoning_content round-trips.
   options() {
     return { ...super.options?.(), thinking: { type: "disabled" } };
+  }
+  createTask(text, signal) {
+    return new DeepSeekTask(this, text, signal);
+  }
+  payload(messages, dialogue, task) {
+    const body = super.payload(messages, dialogue);
+    return task ? task.configure(body) : body;
   }
 }
 module.exports = { DeepSeek, deepseekModels };

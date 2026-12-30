@@ -3382,6 +3382,8 @@ function connect(voiceSession = false) {
       if (command !== undefined) return navigate(command);
       numbers.clear();
     },
+    unconfirmed: () =>
+      attempts.unknown || guard.unverifiedClick || guard.unverified,
     act: async (steps, localOnly) => {
       const token = epoch;
       try {
