@@ -562,7 +562,7 @@ function openHelper(start) {
 }
 
 function createAdapter(start = process.platform === "win32" && spawn, reader) {
-  const draftButtons = new WeakSet();
+  const draftButtons = new Set();
   function run(method, options) {
     const { window, control, signal, check, point } = options ?? {};
     const reading = method === "snapshot",
@@ -587,7 +587,7 @@ function createAdapter(start = process.platform === "win32" && spawn, reader) {
       request.press = press;
     }
     if (reader && !press) {
-      if (method === "matches" && draftButtons.has(control)) {
+      if (method === "matches" && draftButtons.has(expected.id)) {
         return reader.query(
           {
             self: process.pid,
@@ -693,7 +693,7 @@ function createAdapter(start = process.platform === "win32" && spawn, reader) {
       );
       const control = item(reply?.control);
       if (!control || !token(reply.window) || control.role !== "button") return null;
-      draftButtons.add(control);
+      draftButtons.add(control.id);
       const target = { window: reply.window, control };
       if (!token(reply.identity) || !token(reply.fingerprint)) return target;
       const { sender, recipients, subject, identity, fingerprint } = reply;

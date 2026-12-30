@@ -45,7 +45,7 @@ const verbs = {
   right_click: "Right-click “{name}”?",
 };
 function question(
-  { step, item, kind, app, words = "", hand },
+  { step, item, kind, app, words = "", hand, email },
   tr,
   { voice = false, keys = "", platform = process.platform } = {},
 ) {
