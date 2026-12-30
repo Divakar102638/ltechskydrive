@@ -331,3 +331,62 @@ test("Windows secure probe returns only a boolean result", async () => {
   reader.query = async () => null;
   assert.equal(await adapter.secure(), null);
 });
+
+
+test("Windows Gmail draft probe returns metadata and binds the Send control", async () => {
+  const draft = {
+    window,
+    control: { ...control, name: "Send" },
+    sender: "me@example.com",
+    recipients: ["person@example.com"],
+    subject: "Hello",
+    identity: "c".repeat(64),
+    fingerprint: "d".repeat(64),
+  };
+  const calls = [];
+  const reader = {
+    async query(request, signal, limit) {
+      calls.push({ request, limit });
+      return { ...draft, control: { ...draft.control } };
+    },
+  };
+  const adapter = createAdapter(() => {
+    throw Error("draft and matches must use the warm read-only UIA helper");
+  }, reader);
+  const result = await adapter.draft();
+  assert.deepEqual(result, draft);
+  assert.deepEqual(calls[0].request, {
+    self: process.pid, tabs: true, probe: "draft", point: undefined,
+  });
+
+  calls.length = 0;
+  reader.query = async (request, signal, limit) => {
+    calls.push({ request, limit });
+    return { ...draft, control: { ...draft.control } };
+  };
+  assert.equal(await adapter.matches({ window, control: result.control }), true);
+  assert.deepEqual(calls[0].request, {
+    self: process.pid, tabs: true, probe: "draft",
+    point: { x: -229, y: 68 },
+  });
+});
+
+test("Windows Gmail draft probe rejects incomplete or invalid Gmail controls", async () => {
+  const reader = {
+    async query() {
+      return {
+        window,
+        control: { ...control, role: "field" },
+        sender: "not an address",
+      };
+    },
+  };
+  const adapter = createAdapter(() => {
+    throw Error("draft must use the warm read-only helper");
+  }, reader);
+  assert.equal(await adapter.draft(), null);
+  reader.query = async () => ({ window: "bad", control });
+  assert.equal(await adapter.draft(), null);
+  reader.query = async () => null;
+  assert.equal(await adapter.draft(), null);
+});
