@@ -2,7 +2,7 @@
 // hands-free included, and only runs when the person's own request asked for
 // it (see ../intent.js). Everything else stays as the review mode says, so
 // routine steps keep running without a question.
-const consequential = ["send", "pay", "delete", "upload", "grant", "run"];
+const consequential = ["send", "pay", "system", "delete", "upload", "grant", "run"];
 
 // Terminal commands that delete for good, rewrite history, give away control
 // of the computer or publish. Other commands are routine.
@@ -44,6 +44,7 @@ function consequence(step, kind, { command } = {}) {
   if (step.action === "attach_file") return "upload";
   const found = [kind, step.effect];
   if (found.includes("pay")) return "pay";
+  if (found.includes("system")) return "system";
   if (found.includes("delete")) return "delete";
   if (found.includes("run")) {
     const line = command ?? (step.action === "type" ? step.text : "");
@@ -77,6 +78,7 @@ function decide(lasting, scope) {
 const verbs = {
   send: "send",
   pay: "pay or buy",
+  system: "perform that system action",
   delete: "delete",
   upload: "upload",
   grant: "give permission",
