@@ -497,7 +497,6 @@ class Guard {
     const risks = review ? costs(step, { item, app }) : [];
     const kind = risks[0] ?? null;
     let ask = false;
-    let go = false;
     const command = risks.includes("run") ? this.command(step) : "";
     const independent = { ...step, effect: "none" };
     const checks = risks.length > 1 && risks.includes(step.effect)
@@ -508,15 +507,10 @@ class Guard {
       if (step.action === "gmail_compose" && risk === "send") continue;
       const lasting = consequence(independent, risk, { command });
       if (!lasting) continue;
-      const verdict = decide(lasting, requestScope, {
-        handsFree: this.reviewMode() === "never",
-        step,
-        item,
-      });
+      const verdict = decide(lasting, requestScope);
       if (verdict.decision === "block")
         throw blocked(lasting, verdict.why);
       ask ||= verdict.decision === "ask";
-      go ||= verdict.decision === "go";
     }
     if (email) {
       if (
@@ -531,7 +525,7 @@ class Guard {
       if (email.draft && !verifiedDraft(email.draft)) stale(true);
     }
     let reviewed = false;
-    if (review && (email || requireReview || ask || this.asks(step, item, kind, go))) {
+    if (review && (email || requireReview || ask || this.asks(step, item, kind))) {
       reviewed = true;
       const typed = this.typed;
       const words = await this.written(app, item);
