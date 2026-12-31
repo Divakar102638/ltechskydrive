@@ -149,6 +149,93 @@ test("paying, deleting, commands and unreadable buttons need a hand", () => {
   assert(!needsHand({ action: "record" }, "record"));
 });
 
+
+test("OS system actions require explicit intent and manual approval in hands-free mode", async () => {
+  const { scope } = require("../app/intent");
+  const systemApp = { id: "StartMenuExperienceHost.exe", name: "Windows Start" };
+  const control = {
+    id: "1", role: "menuitem", name: "Restart",
+    x: 50, y: 50, width: 20, height: 20,
+    target: { window: "w", control: { id: "1" } },
+  };
+  let approvals = 0;
+  const guard = new Guard({
+    bounds: () => ({ x: 0, y: 0, width: 100, height: 100 }),
+    access: { close() {}, run: async (method) => method === "snapshot" ? { window: "w", controls: [control] } : true },
+    read: async () => "frame",
+    patchMatches: () => true,
+    approve: async (proposal) => {
+      approvals++;
+      assert.equal(proposal.kind, "system");
+      assert.equal(proposal.hand, true);
+      return false;
+    },
+    delay: async () => {},
+    reviewMode: () => "never",
+    scope: () => scope("restart my computer"),
+    front: () => systemApp,
+    activeWindow: () => "w",
+  });
+  guard.observation = { frame: "frame", map: [control], window: "w" };
+  await assert.rejects(
+    guard.before({ action: "click", target: "Restart", x: 50, y: 50, effect: "none" }, async () => {}),
+    /Action cancelled/,
+  );
+  assert.equal(approvals, 1);
+});
+
+test("unrequested OS system actions are blocked before approval", async () => {
+  const { scope } = require("../app/intent");
+  const control = {
+    id: "1", role: "menuitem", name: "Restart",
+    x: 50, y: 50, width: 20, height: 20,
+    target: { window: "w", control: { id: "1" } },
+  };
+  const guard = new Guard({
+    bounds: () => ({ x: 0, y: 0, width: 100, height: 100 }),
+    access: { close() {}, run: async () => true },
+    read: async () => "frame",
+    patchMatches: () => true,
+    approve: async () => assert.fail("system action must be blocked before approval"),
+    delay: async () => {},
+    reviewMode: () => "never",
+    scope: () => scope("open Settings"),
+    front: () => ({ id: "StartMenuExperienceHost.exe", name: "Windows Start" }),
+    activeWindow: () => "w",
+  });
+  guard.observation = { frame: "frame", map: [control], window: "w" };
+  await assert.rejects(
+    guard.before({ action: "click", target: "Restart", x: 50, y: 50, effect: "none" }, async () => {}),
+    (error) => error.blocked === "system" && /didn.t ask/.test(error.message),
+  );
+});
+
+test("ordinary app Restart buttons are not treated as operating-system actions", () => {
+  const { costs, cost } = require("../app/controls/cost");
+  for (const app of [
+    { id: "chrome.exe", name: "Google Chrome" },
+    { id: "mygame.exe", name: "My Game" },
+    { id: "explorer.exe", name: "File Explorer" },
+  ]) {
+    assert.equal(
+      costs(
+        { action: "click", target: "Restart", x: 50, y: 50, effect: "none" },
+        { app, item: { name: "Restart", role: "button" }, platform: "win32" },
+      ).includes("system"),
+      false,
+      app.id,
+    );
+  }
+  assert.equal(
+    cost({ action: "press", text: "primary+l", effect: "none" }, { app: { id: "chrome.exe" }, platform: "win32" }),
+    null,
+  );
+  assert.equal(
+    cost({ action: "press", text: "meta+l", effect: "none" }, { app: { id: "chrome.exe" }, platform: "win32" }),
+    "system",
+  );
+});
+
 test("the question names the action and shows the exact words", () => {
   const send = question(
     { step: click(), item: item("Send"), kind: "send", app: chat, words: "Hi" },
