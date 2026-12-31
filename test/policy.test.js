@@ -82,6 +82,9 @@ test("a lasting action runs only when asked for, and asks even then", () => {
   // A saved workflow has no request of its own: it asks, it isn't blocked.
   assert.deepEqual(decide("send", null), { decision: "ask" });
   assert.deepEqual(decide("upload", scope("ye PDF Riya ko bhej do")), { decision: "ask" });
+  // The request authorizes the operation, but hands-free never substitutes
+  // for the explicit confirmation required by a consequential action.
+  assert.deepEqual(decide("delete", scope("delete this file")), { decision: "ask" });
   assert.deepEqual(decide("upload", scope("Riya ko mail karo")), { decision: "block", why: "no" });
 });
 
@@ -94,7 +97,8 @@ test("a block tells the person one line and tells the model not to try again", (
   assert.match(error.recover, /one short line/);
   // The block ends with the request: when the person asks, the model acts.
   assert.match(error.recover, /only for this request/);
-  assert.match(error.recover, /as soon as the user asks you to send, do it right away/);
+  assert.match(error.recover, /show the normal separate confirmation/);
+  assert.doesNotMatch(error.recover, /do it right away, without asking again/);
   assert.equal(blocked("pay", "refused").message, "Didn’t pay or buy: you said not to.");
 });
 
