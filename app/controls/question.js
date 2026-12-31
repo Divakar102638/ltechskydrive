@@ -110,6 +110,10 @@ function question(
         ? "a folder you choose"
         : step.text || "Pictures / L.Tech OpenSky") +
       ".";
+  } else if (kind === "system") {
+    title = tr("Perform this system action?");
+    details = effect();
+    no = "Cancel";
   } else if (kind === "pay") {
     title = tr("Pay for this?");
     details = effect();
