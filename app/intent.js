@@ -146,7 +146,7 @@ const systemRequests = [
   /^(?:please )?(?:screen|computer|pc) lock kar (?:do|de|dena)$/i,
 ];
 function systemRequest(text) {
-  const normalized = String(text || "").trim().replace(/\\s+/gu, " ")
+  const normalized = String(text || "").trim().replace(/\s+/gu, " ")
     .replace(/[.!?।]+$/u, "").replace(/^(?:hey opensky|opensky|please)[, ]+/iu, "");
   return systemRequests.some((pattern) => pattern.test(normalized));
 }
