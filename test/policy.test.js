@@ -11,7 +11,7 @@ const { scope } = require("../app/intent");
 const { cost, costs } = require("../app/controls/cost");
 
 test("the list of actions that can't be taken back is explicit", () => {
-  assert.deepEqual(consequential, ["send", "pay", "delete", "upload", "grant", "run"]);
+  assert.deepEqual(consequential, ["send", "pay", "system", "delete", "upload", "grant", "run"]);
 });
 
 test("what cost() found or the model declared both count, and either is enough", () => {
@@ -19,6 +19,7 @@ test("what cost() found or the model declared both count, and either is enough",
   assert.equal(consequence(click, "send"), "send");
   assert.equal(consequence({ ...click, effect: "send" }, null), "send");
   assert.equal(consequence({ ...click, effect: "pay" }, "send"), "pay");
+  assert.equal(consequence(click, "system"), "system");
   assert.equal(consequence(click, "delete"), "delete");
   assert.equal(consequence(click, "agree"), "grant");
   assert.equal(consequence({ action: "attach_file" }, null), "upload");
@@ -85,6 +86,8 @@ test("a lasting action runs only when asked for, and asks even then", () => {
   // The request authorizes the operation, but hands-free never substitutes
   // for the explicit confirmation required by a consequential action.
   assert.deepEqual(decide("delete", scope("delete this file")), { decision: "ask" });
+  assert.deepEqual(decide("system", scope("restart my computer")), { decision: "ask" });
+  assert.deepEqual(decide("system", scope("restart this app")), { decision: "block", why: "no" });
   assert.deepEqual(decide("upload", scope("Riya ko mail karo")), { decision: "block", why: "no" });
 });
 
@@ -100,6 +103,7 @@ test("a block tells the person one line and tells the model not to try again", (
   assert.match(error.recover, /show the normal separate confirmation/);
   assert.doesNotMatch(error.recover, /do it right away, without asking again/);
   assert.equal(blocked("pay", "refused").message, "Didn’t pay or buy: you said not to.");
+  assert.equal(blocked("system", "no").message, "Didn’t perform that system action: you didn’t ask to.");
 });
 
 
