@@ -85,3 +85,29 @@ test("the last thing said wins, and a comma ends a “no”", () => {
   assert.equal(reads("send it. actually, don't send it", "send"), "refused");
   assert.equal(reads("don't send it yet. ok now send it", "send"), "yes");
 });
+
+test("system actions need a direct computer or session instruction", () => {
+  for (const text of [
+    "restart my computer",
+    "Reboot the PC",
+    "shut down my laptop",
+    "turn off the computer",
+    "lock my screen",
+    "put my computer to sleep",
+    "log out of Windows",
+    "force quit the app",
+    "mere computer ko restart kar do",
+    "pc band kar do",
+    "screen lock kar do",
+  ]) assert.equal(reads(text, "system"), "yes", text);
+
+  for (const text of [
+    "click the Restart button",
+    "restart this app",
+    "the computer has a Sleep button",
+    "show me the Windows sign out menu",
+    "what does the Lock Screen option do",
+    "restart",
+  ]) assert.equal(reads(text, "system"), "no", text);
+  assert.equal(reads("do not restart my computer", "system"), "refused");
+});
