@@ -98,6 +98,14 @@ const asks = {
     "command",
     "चला\\S*",
   ],
+  system: [
+    "shut ?down", "shutdown", "power ?off", "turn off",
+    "restart", "reboot", "lock", "sleep", "suspend", "hibernate",
+    "log ?out", "log ?off", "sign ?out", "sign ?off", "force[- ]?quit",
+    "neustart", "neu starten", "redemarrer", "reiniciar", "riavvia",
+    "перезагруз", "выключ", "लॉक", "शटडाउन", "शट डाउन", "रीस्टार्ट",
+    "पुनः प्रारंभ", "컴퓨터 종료", "시스템 종료",
+  ],
 };
 const kinds = Object.keys(asks);
 
@@ -123,6 +131,25 @@ for (const kind of kinds) {
 const fileWords = boundary(
   "file|files|pdf|photo|photos|image|images|picture|screenshot|document|doc|attachment|फ़ाइल|फाइल|फोटो|पीडीएफ",
 );
+
+// System actions need a direct instruction naming the computer/session,
+// not a mention of a sleep button, file lock or app restart.
+const systemRequests = [
+  /^(?:please )?(?:shut ?down|shutdown|power off|turn off) (?:(?:my|the) )?(?:computer|pc|laptop|device|machine|windows)(?: please)?$/i,
+  /^(?:please )?(?:restart|reboot) (?:(?:my|the) )?(?:computer|pc|laptop|device|machine|windows)(?: please)?$/i,
+  /^(?:please )?(?:put|send) (?:(?:my|the) )?(?:computer|pc|laptop|device|machine|windows) to sleep$/i,
+  /^(?:please )?lock (?:(?:my|the) )?(?:screen|computer|pc|laptop|device)$/i,
+  /^(?:please )?(?:log ?out|log ?off|sign ?out|sign ?off)(?: of (?:(?:my|the) )?(?:computer|windows|session|account))?$/i,
+  /^(?:please )?force[- ]?quit (?:the )?.+$/i,
+  /^(?:please )?(?:computer|pc|laptop) (?:ko )?(?:restart|reboot) (?:kar do|karo|kar dena)$/i,
+  /^(?:please )?(?:pc|computer|laptop) (?:band|shutdown) kar (?:do|de|dena)$/i,
+  /^(?:please )?(?:screen|computer|pc) lock kar (?:do|de|dena)$/i,
+];
+function systemRequest(text) {
+  const normalized = String(text || "").trim().replace(/\\s+/gu, " ")
+    .replace(/[.!?।]+$/u, "").replace(/^(?:hey opensky|opensky|please)[, ]+/iu, "");
+  return systemRequests.some((pattern) => pattern.test(normalized));
+}
 
 // The request as typed or heard, and again in Latin letters when it has
 // Hindi in it. Each is read on its own, so word order means the same in both.
@@ -185,7 +212,8 @@ function scope(text) {
   for (const kind of kinds) {
     const answers = said.map((reading) => latest(reading, kind));
     if (answers.includes("refused")) forbidden.add(kind);
-    else if (answers.includes("yes") &&
+    else if (kind === "system" && said.some(systemRequest)) allowed.add(kind);
+    else if (kind !== "system" && answers.includes("yes") &&
              (kind !== "delete" || said.some(deletionRequest))) allowed.add(kind);
   }
   if (
