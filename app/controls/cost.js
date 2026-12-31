@@ -178,7 +178,7 @@ function systemAction(step, item, app) {
 function systemChord(step, platform) {
   if (step.action !== "press" || typeof step.text !== "string") return false;
   const keys = new Set(step.text.toLowerCase().split("+").map((x) => x.trim()));
-  if (platform === "win32") return ["meta", "cmd", "super", "win"].some(k => keys.has(k)) && keys.has("l");
+  if (platform === "win32") return ["meta", "cmd", "super", "win", "primary"].some(k => keys.has(k)) && keys.has("l");
   if (platform === "darwin") return (
     ((keys.has("ctrl") || keys.has("control")) &&
       (keys.has("meta") || keys.has("cmd") || keys.has("primary")) && keys.has("q")) ||
