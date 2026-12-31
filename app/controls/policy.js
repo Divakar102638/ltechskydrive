@@ -62,19 +62,15 @@ function permanent(step, item) {
   return forever.test(item?.name || "") || forever.test(step.target || "");
 }
 
-// "go" when the request asked for it and a question would only get in the
-// way: hands-free, for a delete that goes to the Trash or Bin. "ask" for
-// everything else that was asked for, or when there is no request to go by
-// (a saved workflow, which always asks). "block" when it wasn't asked for,
-// or was refused. A block holds for the whole request: retries and other
-// routes land here too.
-function decide(lasting, scope, { handsFree = false, step, item } = {}) {
+// The user's request determines whether a consequential action is in scope;
+// it never replaces the separate confirmation. Saved workflows have no
+// fresh request, so they ask too. A block holds for the whole request: retries
+// and alternate routes land here as well.
+function decide(lasting, scope) {
   if (!lasting) return { decision: "allow" };
   if (!scope) return { decision: "ask" };
   const answer = scope.allows(lasting);
   if (answer !== "yes") return { decision: "block", why: answer };
-  if (handsFree && lasting === "delete" && !(step && permanent(step, item)))
-    return { decision: "go" };
   return { decision: "ask" };
 }
 
@@ -99,7 +95,7 @@ function blocked(lasting, why) {
     ),
     {
       blocked: lasting,
-      recover: `OpenSky blocked this step and nothing was done: it would ${verb}, and the user ${refused ? "said not to" : "did not ask to"} in this request. Do not try to ${verb} another way for this request, and skip any remaining step that would. Tell the user in one short line, in their language, that you did not ${verb} yet, and that they can say so if they want it. This block is only for this request: as soon as the user asks you to ${verb}, do it right away, without asking again.`,
+      recover: `OpenSky blocked this step and nothing was done: it would ${verb}, and the user ${refused ? "said not to" : "did not ask to"} in this request. Do not try to ${verb} another way for this request, and skip any remaining step that would. Tell the user in one short line, in their language, that you did not ${verb} yet, and that they can say so if they want it. This block is only for this request. If the user then asks you to ${verb}, treat it as a new request, show the normal separate confirmation, and proceed only after the user approves it.`,
     },
   );
 }
