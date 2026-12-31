@@ -9,7 +9,7 @@ Please avoid posting exploitable details in a public issue. Use the repository's
 ## Protections in this branch
 
 - **Request-scoped action policy:** sends, payments, uploads, permission grants and destructive terminal commands are checked against the current user request. Actions that were not requested are blocked. Consequential actions that were requested still require the appropriate approval.
-- **Deletion handling:** ordinary, reversible deletion may run in hands-free mode when the user's current request explicitly asks for it. Permanent deletion and other destructive actions require approval. Check the item and destination before confirming.
+- **Deletion handling:** every deletion requires a fresh, explicit approval, including ordinary moves to Trash or Recycle Bin and hands-free sessions. Permanent deletion and other destructive actions are also subject to the request-scoped policy. Check the item and destination before confirming.
 - **Credential protection:** OpenSky screens text for common passwords, one-time codes and financial or identity-number patterns. It asks the person to enter detected secrets themselves rather than typing them.
 - **Windows password fields:** the Windows UI Automation helper checks only the focused control's `IsPassword` property. It does not read the field value. Typing is stopped if the field is marked as a password field or if OpenSky cannot verify the focus state.
 - **Verified Gmail sending:** the voice-send path is limited to a verified Gmail draft. It displays sender, recipients and subject (not the message body), requires a separate confirmation, checks the draft again at the Send control, and claims the draft before clicking to prevent an automatic duplicate attempt.
