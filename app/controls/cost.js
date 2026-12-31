@@ -152,7 +152,7 @@ const messengers =
   /mobilesms|whatsapp|telegram|signal|slack|discord|teams|messenger|wechat|xinwechat|line\b|kakao|viber|skype|zoom|lark|feishu|dingtalk/i;
 const mail = /apple\.mail|outlook|thunderbird|spark|airmail|olk(?:\.exe)?$/i;
 const files = /apple\.finder|^explorer(?:\.exe)?$/i;
-const systemHosts = /^(?:com\.apple\.(?:loginwindow|systemuiserver|controlcenter|dock)|loginwindow|usernotificationcenter|coreservicesuiagent|systemuiserver|controlcenter|dock|explorer|startmenuexperiencehost|shellexperiencehost|searchhost|searchapp|logonui|lockapp|gnome-shell|gnome-session-quit|plasmashell|ksmserver|ksmserver-logout-greeter|xfce4-panel|xfce4-session|xfce4-session-logout|cinnamon|cinnamon-session-quit|mate-panel|mate-session|budgie-panel|lxqt-leave|lxqt-panel|lxpanel|wlogout)(?:\.exe)?$/i;
+const systemHosts = /^(?:com\.apple\.(?:loginwindow|systemuiserver|controlcenter|dock)|loginwindow|usernotificationcenter|coreservicesuiagent|systemuiserver|controlcenter|dock|startmenuexperiencehost|shellexperiencehost|searchhost|searchapp|logonui|lockapp|gnome-shell|gnome-session-quit|plasmashell|ksmserver|ksmserver-logout-greeter|xfce4-panel|xfce4-session|xfce4-session-logout|cinnamon|cinnamon-session-quit|mate-panel|mate-session|budgie-panel|lxqt-leave|lxqt-panel|lxpanel|wlogout)(?:\.exe)?$/i;
 const systemTitles = [
   /^(?:log ?out|log ?off|sign ?out|sign ?off)(?: .+)?$/i,
   /^lock(?: (?:the )?(?:screen|computer|pc))?$/i,
