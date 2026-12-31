@@ -1,9 +1,9 @@
 // Decides whether a mistake would cost something. Local facts come first: the
 // control's own name, the app in front and the key. A model can say that a step
 // pays, sends or deletes, and that only ever adds a question. It can't remove one.
-const declared = ["pay", "delete", "run", "send", "move", "agree"];
+const declared = ["pay", "system", "delete", "run", "send", "move", "agree"];
 // The first match wins, so the most expensive reading is the one we ask about.
-const order = ["pay", "delete", "run", "send", "record", "move", "agree"];
+const order = ["pay", "system", "delete", "run", "send", "record", "move", "agree"];
 const effects = ["none", ...declared];
 
 // Words on buttons. Latin words need a boundary, so “Bookmarks” isn’t “Book”.
@@ -152,6 +152,43 @@ const messengers =
   /mobilesms|whatsapp|telegram|signal|slack|discord|teams|messenger|wechat|xinwechat|line\b|kakao|viber|skype|zoom|lark|feishu|dingtalk/i;
 const mail = /apple\.mail|outlook|thunderbird|spark|airmail|olk(?:\.exe)?$/i;
 const files = /apple\.finder|^explorer(?:\.exe)?$/i;
+const systemHosts = /^(?:com\.apple\.(?:loginwindow|systemuiserver|controlcenter|dock)|loginwindow|usernotificationcenter|coreservicesuiagent|systemuiserver|controlcenter|dock|startmenuexperiencehost|shellexperiencehost|searchhost|searchapp|logonui|lockapp|gnome-shell|gnome-session-quit|plasmashell|ksmserver|ksmserver-logout-greeter|xfce4-panel|xfce4-session|xfce4-session-logout|cinnamon|cinnamon-session-quit|mate-panel|mate-session|budgie-panel|lxqt-leave|lxqt-panel|lxpanel|wlogout)(?:\.exe)?$/i;
+const systemTitles = [
+  /^(?:log ?out|log ?off|sign ?out|sign ?off)(?: .+)?$/i,
+  /^lock(?: (?:the )?(?:screen|computer|pc))?$/i,
+  /^(?:sleep|suspend|hibernate)$/i,
+  /^(?:restart|reboot)(?: (?:the )?(?:computer|pc|laptop|windows))?$/i,
+  /^(?:shut ?down|shutdown|power ?off)$/i,
+  /^(?:force[- ]?quit)(?: .+)?$/i,
+];
+function systemContext(app) {
+  const id = String(app?.id || "").trim().replace(/\\/g, "/").split("/").pop();
+  return !!id && systemHosts.test(id);
+}
+function systemAction(step, item, app) {
+  const selector = String(item?.target?.control?.id || "");
+  if (/(?:lockScreenRequested|(?:^|[_.:-])(?:logout|logoff|restart|shutdown|sleep|forceQuit)(?:$|[_.:-]))/i.test(selector))
+    return true;
+  if (!systemContext(app)) return false;
+  if (item && /^(?:field|text|cell)$/i.test(String(item.role || ""))) return false;
+  return [step.target, item?.name].some((name) =>
+    typeof name === "string" && systemTitles.some((pattern) => pattern.test(name.trim()))
+  );
+}
+function systemChord(step, platform) {
+  if (step.action !== "press" || typeof step.text !== "string") return false;
+  const keys = new Set(step.text.toLowerCase().split("+").map((x) => x.trim()));
+  if (platform === "win32") return ["meta", "cmd", "super", "win"].some(k => keys.has(k)) && keys.has("l");
+  if (platform === "darwin") return (
+    ((keys.has("ctrl") || keys.has("control")) &&
+      (keys.has("meta") || keys.has("cmd") || keys.has("primary")) && keys.has("q")) ||
+    ((keys.has("meta") || keys.has("cmd") || keys.has("primary")) && keys.has("shift") && keys.has("q"))
+  );
+  if (platform === "linux") return (
+    (keys.has("meta") || keys.has("super") || keys.has("cmd")) && keys.has("l")
+  ) || ((keys.has("ctrl") || keys.has("control")) && (keys.has("alt") || keys.has("option")) && keys.has("l"));
+  return false;
+}
 // A calculator's Delete and Clear keys only take back digits.
 const calculators = /apple\.calculator|^calculator(?:app)?(?:\.exe)?$/i;
 
@@ -224,11 +261,13 @@ const knownActions = new Set([
   "browser_reload",
 ]);
 
-// Returns why this step could cost something, or null if it couldn't.
-function cost(step, { item, app, platform = process.platform } = {}) {
+// Returns every independently identified risk, in review priority order.
+// Local control and app facts come first; model-declared effects can only add risk.
+function costs(step, { item, app, platform = process.platform } = {}) {
   const found = [];
   const { action } = step;
   if (!knownActions.has(action)) found.push("unknown");
+  if (systemAction(step, item, app) || systemChord(step, platform)) found.push("system");
   if (["record", "save_screenshot", "copy_region"].includes(action))
     found.push("record");
   if (["attach_file", "gmail_compose"].includes(action)) found.push("send");
@@ -236,28 +275,30 @@ function cost(step, { item, app, platform = process.platform } = {}) {
     found.push("unknown");
   if (declared.includes(step.effect)) found.push(step.effect);
   if (action === "click" || action === "double_click") {
-    if (named(step.target) === "send") found.push("send");
+    const calculator = calculators.test(app?.id || "");
+    let said = named(step.target);
+    if (said === "delete" && calculator) said = null;
+    if (said) found.push(said);
     let kind = named(item?.name);
-    if (kind === "delete" && calculators.test(app?.id || "")) kind = null;
+    if (kind === "delete" && calculator) kind = null;
     if (kind) found.push(kind);
-    // Nothing on this computer or in the request says what this click does.
     else if (!item && step.effect !== "none") found.push("unknown");
   }
   if (action === "press") found.push(key(step, app, platform));
   if (action === "type" && /[\r\n]/.test(step.text))
     found.push(submits(step, app));
-  return (
-    order.find((kind) => found.includes(kind)) ||
-    (found.includes("unknown") ? "unknown" : null)
-  );
+  return [...order, "unknown"].filter((kind) => found.includes(kind));
+}
+function cost(step, context) {
+  return costs(step, context)[0] ?? null;
 }
 
 // A video playing on this computer could say “Allow”. Money, deletion and
 // terminal commands need a hand, and so does a click nobody can name.
 function needsHand(step, kind, item) {
   return (
-    ["pay", "delete", "run", "unknown"].includes(kind) ||
+    ["pay", "system", "delete", "run", "unknown"].includes(kind) ||
     (step.action.includes("click") && !item)
   );
 }
-module.exports = { cost, effects, named, needsHand };
+module.exports = { cost, costs, effects, named, needsHand };

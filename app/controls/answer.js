@@ -1,6 +1,7 @@
 // Hears “Allow” or the other button while a question is open. Speech becomes
 // text on this computer, even when a live model was listening before.
 const { Speech } = require("../speech");
+const { emailAnswer } = require("./email");
 
 const bare = (text) =>
   String(text)
@@ -12,9 +13,10 @@ const bare = (text) =>
 const refusals = ["no", "cancel", "stop", "dont", "no thanks", "dont do it"];
 
 // “Allow” counts only as the whole sentence. Saying no is easier on purpose.
-function spokenAnswer(text, { yes, no }) {
+function spokenAnswer(text, { yes, no, email }) {
   const said = bare(text);
   if (!said) return null;
+  if (email) return emailAnswer(text);
   if ([bare(no), ...refusals].includes(said)) return false;
   return said === bare(yes) || said === "allow" ? true : null;
 }
@@ -26,17 +28,27 @@ class Answer {
     this.quiet = 0;
     const { signal } = this.controller;
     this.level = level;
+    let decoding = false;
     this.speech = new Speech(
-      () => {},
+      () => {
+        if (words.email && decoding) {
+          this.close();
+          answer(false);
+        }
+      },
       async (audio) => {
+        decoding = true;
         const text = await transcribe(audio, signal).catch(() => "");
+        decoding = false;
         if (signal.aborted) return;
+        if (words.email && this.speech.loud) return answer(false);
         const result = spokenAnswer(text, words);
         if (result !== null) answer(result);
       },
       undefined,
       rate,
     );
+    if (words.email) this.speech.pauseBlocks = 38;
   }
   audio(bytes) {
     if (this.controller.signal.aborted) return;

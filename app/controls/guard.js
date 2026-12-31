@@ -8,7 +8,10 @@ const {
   aim,
   nameScore,
 } = require("./map");
-const { cost, needsHand } = require("./cost");
+const { cost, costs, needsHand } = require("./cost");
+const { consequence, decide, blocked } = require("./policy");
+const { secretText, handoff } = require("./secrets");
+const { sameDraft, verified: verifiedDraft } = require("./email");
 const { expectation, verifyGoal, buttonRenamed } = require("../evidence");
 const renamed = "Clicked once. The button label changed.";
 
@@ -119,6 +122,8 @@ class Guard {
     showLabel,
     delay = wait,
     reviewMode = () => "all",
+    scope = () => null,
+    platform = process.platform,
     front = () => null,
     activeWindow = () => null,
   }) {
@@ -131,20 +136,20 @@ class Guard {
       showLabel,
       delay,
       reviewMode,
+      scope,
+      platform,
       front,
       activeWindow,
     });
     this.reset();
   }
-  asks(step, item, kind) {
+  asks(step, item, kind, asked = false) {
     const mode = this.reviewMode();
-    // Sending and numbered selections always require explicit approval,
-    // including in hands-free mode. A preference cannot waive this safety gate.
-    if (kind || step.effect === "send" || item?.number != null)
-      return true;
-    // Hands-free may waive ordinary interaction prompts, never sensitive ones.
+    // Keep OpenSky's existing review of every classified risk. Only the
+    // policy's explicitly permitted reversible delete may skip a hands-free ask.
+    if (kind && !asked) return true;
+    if (step.effect === "send" || item?.number != null) return true;
     if (mode === "never") return false;
-    // Ask when a mistake would pay, send, delete, move or record something.
     if (mode === "matters") return !!kind;
     if (mode === "clicks")
       return step.action.includes("click") || step.action === "close_tab";
@@ -161,6 +166,8 @@ class Guard {
     // Words typed for one request must never appear in a question about another.
     this.typed = null;
     this.typedBefore = false;
+    this.line = "";
+    this.lineApp = null;
   }
   get signal() {
     return this.controller.signal;
@@ -170,6 +177,8 @@ class Guard {
   // typing twice, because the last words may be only part of the message.
   wrote(text) {
     const app = this.front();
+    this.line = app && this.lineApp === app.id ? this.line + text : String(text ?? "");
+    this.lineApp = app?.id ?? null;
     const again = this.typedBefore;
     this.typedBefore = true;
     this.typed = null;
@@ -181,6 +190,11 @@ class Guard {
       text,
       at: performance.now(),
     };
+  }
+  command(step) {
+    const app = this.front();
+    const before = app && this.lineApp === app.id ? this.line : "";
+    return step.action === "type" ? before + (step.text || "") : before;
   }
   // Look again right before the question. The person may have moved to another
   // window of the same app since the last screen was read.
@@ -199,6 +213,19 @@ class Guard {
       );
     await this.map();
     return (await this.looked) === window;
+  }
+  async matchesDraft(email, point) {
+    const { signal } = this;
+    for (const wait of [0, 100]) {
+      if (wait) await this.delay(wait);
+      signal.throwIfAborted();
+      if (!(await email.current())) return false;
+      const draft = await this.access.run("draft", point ? { point } : undefined);
+      signal.throwIfAborted();
+      if (!(await email.current())) return false;
+      if (draft != null) return sameDraft(email.draft, draft);
+    }
+    return false;
   }
   map() {
     const bounds = this.bounds();
@@ -399,6 +426,8 @@ class Guard {
       usePointer = false,
       retargeted = false,
       claim,
+      workflow = false,
+      email,
     } = {},
   ) {
     const { signal, observation } = this;
@@ -431,18 +460,72 @@ class Guard {
     }
     const review = needsReview(step, item);
     if (!click && !review) return {};
+
+    // Never type a detected secret or type into a Windows password field.
+    // The probe reports only IsPassword; it never reads the field value.
+    const requestScope = workflow ? null : this.scope();
+    let secureField = null;
+    if (step.action === "type") {
+      const secret = secretText(step.text, requestScope?.text);
+      if (secret) throw handoff(secret);
+      if (this.platform === "win32") {
+        // The warm Windows UIA reader is shared with the control snapshot.
+        // Let that read finish before asking it to inspect focused-field state.
+        if (observation?.map) await observation.map;
+        signal.throwIfAborted();
+        secureField = this.access.run?.("secure");
+      }
+    }
     await check();
     const frame = observation?.frame ?? (await this.read());
     signal.throwIfAborted();
     if (!frame) stale();
+    // Fail closed only for a Windows text-entry operation: false is the
+    // only result that confirms the focused field is not a password field.
+    if (
+      step.action === "type" &&
+      this.platform === "win32" &&
+      (await secureField) !== false
+    )
+      throw handoff("field");
+    signal.throwIfAborted();
     if (!observation && !this.observation)
       this.observation = { frame, map: null, window: this.activeWindow() };
-    // A saved sequence can outlive the connection for which someone
-    // reduced model prompts. Always review its sensitive steps.
+
+    // Assess every independently detected risk against the person's request.
     const app = review ? this.front() : null;
-    const kind = review ? cost(step, { item, app }) : null;
+    const risks = review ? costs(step, { item, app }) : [];
+    const kind = risks[0] ?? null;
+    let ask = false;
+    const command = risks.includes("run") ? this.command(step) : "";
+    const independent = { ...step, effect: "none" };
+    const checks = risks.length > 1 && risks.includes(step.effect)
+      ? [...risks.filter((risk) => risk !== step.effect), step.effect]
+      : risks;
+    for (const risk of checks) {
+      // Opening a Gmail compose window is not itself sending an email.
+      if (step.action === "gmail_compose" && risk === "send") continue;
+      const lasting = consequence(independent, risk, { command });
+      if (!lasting) continue;
+      const verdict = decide(lasting, requestScope);
+      if (verdict.decision === "block")
+        throw blocked(lasting, verdict.why);
+      ask ||= verdict.decision === "ask";
+    }
+    if (email) {
+      if (
+        workflow ||
+        step.action !== "click" ||
+        kind !== "send" ||
+        !item ||
+        typeof email.current !== "function" ||
+        !(await email.current())
+      )
+        stale(true);
+      if (email.draft && !verifiedDraft(email.draft)) stale(true);
+    }
     let reviewed = false;
-    if (review && (requireReview || this.asks(step, item, kind))) {
+    if (review && (email || requireReview || ask || this.asks(step, item, kind))) {
       reviewed = true;
       const typed = this.typed;
       const words = await this.written(app, item);
@@ -455,7 +538,8 @@ class Guard {
         kind,
         app,
         words,
-        hand: needsHand(step, kind, item),
+        ...(email?.draft ? { email: email.draft } : {}),
+        hand: (!!email && !email.draft) || needsHand(step, kind, item),
       };
       if (!(await this.approve(proposal))) throw Error("Action cancelled");
       signal.throwIfAborted();
@@ -468,6 +552,10 @@ class Guard {
       if (words && !(await this.inWindow(await typed.window, item)))
         stale(true);
       signal.throwIfAborted();
+    }
+    if (email) {
+      if (!(await email.current())) stale(true);
+      if (email.draft && !(await this.matchesDraft(email))) stale(true);
     }
     // Windows binds Close to a specific native window and rechecks its
     // handle before posting SC_CLOSE. A moving page is still that window.
@@ -540,7 +628,7 @@ class Guard {
       }
       return { pressed: true };
     }
-    return { frame, target: item.target, reviewed };
+    return { frame, target: item.target, reviewed, ...(email ? { email } : {}) };
   }
   // Look at the current screen again and find the control the model named.
   // Only a named, unambiguous match close to the model's point counts, and
@@ -580,10 +668,16 @@ class Guard {
     signal.throwIfAborted();
     return { frame, target: found.item.target, step: next };
   }
-  async recheck({ target, frame, reviewed = false }, step, point) {
+  async recheck({ target, frame, reviewed = false, email }, step, point) {
     const { signal } = this;
     const window = this.observation?.window;
     if (window && this.activeWindow() !== window) stale(reviewed);
+    // The recipient, subject and private body fingerprint must still match
+    // after the user confirms and after the pointer reaches the Send button.
+    if (email) {
+      if (!(await email.current())) stale(true);
+      if (email.draft && !(await this.matchesDraft(email, point))) stale(true);
+    }
     if (target) {
       const verified = await this.access.run(
         "matches",
@@ -625,6 +719,10 @@ class Guard {
     if (!mutates(step)) return "";
     // Any other input can send the words or open another conversation.
     if (!["type", "scroll"].includes(step.action)) this.typed = null;
+    if (step.action !== "type") {
+      this.line = "";
+      this.lineApp = null;
+    }
     const { signal, observation } = this;
     if (!observation) return "";
     const next = async () => {

@@ -45,7 +45,7 @@ const verbs = {
   right_click: "Right-click “{name}”?",
 };
 function question(
-  { step, item, kind, app, words = "", hand },
+  { step, item, kind, app, words = "", hand, email },
   tr,
   { voice = false, keys = "", platform = process.platform } = {},
 ) {
@@ -110,6 +110,10 @@ function question(
         ? "a folder you choose"
         : step.text || "Pictures / L.Tech OpenSky") +
       ".";
+  } else if (kind === "system") {
+    title = tr("Perform this system action?");
+    details = effect();
+    no = "Cancel";
   } else if (kind === "pay") {
     title = tr("Pay for this?");
     details = effect();
@@ -159,8 +163,22 @@ function question(
     title = tr("Click here?");
     details = effect();
   }
-  no = tr(no);
   const spoken = voice && !hand;
+  if (spoken && kind === "send" && email) {
+    return {
+      title: tr("Send this email?"),
+      details:
+        "From: " + visible(email.sender) +
+        "\\nTo: " + email.recipients.map(visible).join(", ") +
+        "\\nSubject: " + visible(email.subject),
+      no: tr("Don’t send"),
+      yes: tr("Send"),
+      how: tr("Say “send this email” or “haan, bhej do” within 15 seconds. Say “ruko” to cancel."),
+      spoken: true,
+      click,
+    };
+  }
+  no = tr(no);
   const how = hand
     ? keys
       ? tr("Click Allow or press {keys}. Voice can’t approve this.", { keys })

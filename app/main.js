@@ -74,6 +74,7 @@ const { Subscription, Server } = require("./codex");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
 const { OpenAI, Google } = require("./openai");
 const { TrustedRouter, trustedRouterModels } = require("./trustedrouter");
+const { AIMLAPI, aimlapiModels } = require("./aimlapi");
 const {
   takeProviderEnvironment,
   availableKey,
@@ -110,6 +111,12 @@ const {
   missedClick,
   renamed,
 } = require("./controls/guard");
+const { scope: requestScope } = require("./intent");
+const { decide, blocked } = require("./controls/policy");
+const { emailRequest, verified: verifiedDraft, SentDrafts } = require("./controls/email");
+const { controlMap } = require("./controls/map");
+const sentDrafts = new SentDrafts();
+const emailSteps = new WeakMap();
 const { humanPath, settleBeforeClick, wheelPath } = require("./motion");
 const { Answer } = require("./controls/answer");
 const { frontApp } = require("./controls/front");
@@ -575,6 +582,7 @@ const guard = new Guard({
     return allowed;
   },
   reviewMode,
+  scope: () => requestScope(request),
   patchMatches: comparePatch,
 });
 // Jiwa is hands-free unless someone chose to review actions in Settings.
@@ -1021,6 +1029,7 @@ handle("models", async () => {
   const list = {
     openrouter: async () => (routerList = await catalog()),
     trustedrouter: trustedRouterModels,
+    aimlapi: aimlapiModels,
     vercel: gatewayModels,
     deepseek: async () =>
       deepseekModels(readKey("deepseek", config, safeStorage, providerEnv)),
@@ -1585,7 +1594,109 @@ function progress(text) {
   ui("answering", text);
 }
 let executing;
+function canNavigate() {
+  return (
+    process.platform === "win32" &&
+    voice &&
+    !muted &&
+    !reviewing() &&
+    reviewMode() === "never" &&
+    !attempts.unknown &&
+    !planProgress?.running &&
+    !numbers.active &&
+    !choice.task
+  );
+}
+async function navigateEarly({ kind, name }, signal, foreground) {
+  const token = epoch;
+  const check = () => {
+    signal.throwIfAborted();
+    if (
+      token !== epoch ||
+      !canNavigate() ||
+      driver.typing() ||
+      driver.pressing?.() ||
+      bar.isFocused()
+    )
+      throw Error("Navigation interrupted.");
+  };
+  check();
+  if (
+    !foreground ||
+    driver.active() !== foreground ||
+    require("./live-navigation").destination(name) !== kind
+  )
+    throw Error("The active window changed. I stopped navigation.");
+  if (kind === "app") {
+    await performSingle({
+      kind: "local",
+      step: { action: "open", text: name },
+    });
+    check();
+    if (!matchesApp(name, frontApp("win32", !!storeId(name))))
+      throw Error("I couldn't verify that " + name + " is in front.");
+    return;
+  }
+  // The parser only emits a fixed local site name. No model-supplied URL,
+  // address-bar typing, clicks, or sends are allowed on this early path.
+  const url = require("./workspace").siteURL(name);
+  if (!url?.startsWith("https://"))
+    throw Error("Unknown destination. I stopped navigation.");
+  const browser = browserName(frontApp()?.id);
+  const before = browser ? await tabReader.read() : null;
+  check();
+  if (
+    driver.active() !== foreground ||
+    (browser && !before?.tabs?.some((t) => t.selected))
+  )
+    throw Error("I couldn't verify the current browser tab.");
+  await shell.openExternal(url);
+  const until = performance.now() + 5000;
+  while (performance.now() < until) {
+    check();
+    const front = frontApp();
+    if (browserName(front?.id)) {
+      const view = await tabReader.read();
+      check();
+      const tab = view?.tabs?.find((t) => t.selected);
+      if (
+        tab?.id &&
+        (!before ||
+          before.window !== view.window ||
+          (driver.active() === foreground &&
+            !before.tabs.some((t) => t.id === tab.id)))
+      ) {
+        return async () => {
+          const current = await tabReader.read();
+          return (
+            current?.window === view.window &&
+            current.tabs.some((t) => t.selected && t.id === tab.id)
+          );
+        };
+      }
+    }
+    await delay(100);
+  }
+  throw Error("I couldn't confirm that " + name + " opened. Check the browser.");
+}
+function gmailVoiceRequest(text) {
+  if (
+    !voice ||
+    reviewMode() !== "never" ||
+    process.platform !== "win32" ||
+    !emailRequest(text)
+  )
+    return false;
+  const app = frontApp();
+  // The local UI Automation draft probe below verifies mail.google.com;
+  // frontApp supplies only the browser process identity, not page contents.
+  return /^(chrome|msedge|brave)(\\.exe)?$/i.test(app?.id || "");
+}
 function spokenDesktop(text) {
+  if (gmailVoiceRequest(text)) {
+    request = text;
+    return { kind: "send_draft", window: guard.activeWindow() };
+  }
   const direct = desktopRequest(text);
   if (direct) return direct;
   const step = shortcuts.peek(text, config.language);
@@ -1593,6 +1704,48 @@ function spokenDesktop(text) {
 }
 async function performDesktop(task) {
   const token = epoch;
+  if (task.kind === "send_draft") {
+    const asked = request;
+    const current = () =>
+      token === epoch &&
+      voice &&
+      request === asked &&
+      !!task.window &&
+      guard.activeWindow() === task.window &&
+      gmailVoiceRequest(asked);
+    if (!current())
+      throw Error("The Gmail window changed. Ask again.");
+    const draft = await guard.access.run("draft");
+    if (!current())
+      throw Error("The Gmail window changed. Ask again.");
+    const bounds = guard.bounds();
+    const item =
+      draft && bounds &&
+      controlMap({ window: draft.window, controls: [draft.control] }, bounds)[0];
+    if (!item)
+      throw Error("I couldn't identify one Gmail Send button. Open one draft and try again.");
+    const verified = verifiedDraft(draft);
+    if (verified && sentDrafts.has(draft))
+      throw Error("This draft may already have been sent. Check Sent.");
+    await guard.select(item);
+    if (!current())
+      throw Error("The Gmail window changed. Ask again.");
+    const step = {
+      action: "click",
+      x: item.x,
+      y: item.y,
+      target: "Send",
+      effect: "send",
+    };
+    emailSteps.set(step, { draft: verified ? draft : null, current });
+    const batch = [step];
+    modelBatches.add(batch);
+    acted = true;
+    const result = await runBatch(batch, false);
+    return guard.unverified || uncertain(result)
+      ? "Send was not confirmed. Check Gmail Sent before trying again."
+      : "Clicked Send. Check Gmail Sent before trying again.";
+  }
   if (!choice.accept(task))
     return "That selection expired. Which control should I use?";
   if (task.kind === "studio") {
@@ -2160,7 +2313,8 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
       ) {
         // A zoom-confirmed label has no native control to snap to. Do not
         // shift it to a neighbouring control with a similar name.
-        if (!(resolveStep && s.visualOnly)) s = await guard.aim(s);
+        if (!emailSteps.has(s) && !(resolveStep && s.visualOnly))
+          s = await guard.aim(s);
         if (token !== epoch) throw Error("Cancelled");
       }
       const pointerInput = a.includes("click") || a === "scroll";
@@ -2250,6 +2404,8 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           : await guard.before(s, check, {
               retargeted,
               claim,
+              workflow: !!resolveStep,
+              email: emailSteps.get(s),
               requireReview:
                 s.visualOnly === true ||
                 (!!resolveStep && reviewMode() !== "never") ||
@@ -2461,6 +2617,12 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         const file = await taskFiles.verified(selected);
         if (process.platform !== "win32")
           throw Error("Choose the selected file in the browser upload dialog.");
+        const upload = decide(
+          "upload",
+          resolveStep ? null : requestScope(request),
+        );
+        if (upload.decision === "block")
+          throw blocked("upload", upload.why);
         const attach = windowsChooser();
         // Always confirm before attaching or uploading a file, even in hands-free mode.
         {
@@ -2869,6 +3031,11 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
             alignWindowsPointer(last, current, screen, driver.move, mode);
         }
         if (driver.pressing?.()) throw Error("Paused · You took control");
+        if (before.email) {
+          if (!(await before.email.current()))
+            throw new Changed("The Gmail draft changed. Nothing was sent.");
+          if (before.email.draft) sentDrafts.claim(before.email.draft);
+        }
         claim(before.target?.control);
         inputSent = true;
         await driver.click(
@@ -3101,6 +3268,10 @@ async function recoverChange(
   if (localOnly || token !== epoch || guard.signal.aborted) return null;
   const handsFree = reviewMode() === "never";
   const skipped = remaining ? " Remaining actions were skipped." : "";
+  if (error?.blocked) {
+    stepNote(error.message);
+    return error.recover + skipped;
+  }
   // Hands-free, or asked only about what matters: nothing was sent, so the
   // model looks again and tries another way. Nobody is asked to click anything.
   if (
@@ -3192,6 +3363,7 @@ function connect(voiceSession = false) {
     minicpm: MiniCPM,
     openrouter: config.routerAudio ? OpenRouter : OpenRouterText,
     trustedrouter: TrustedRouter,
+    aimlapi: AIMLAPI,
     vercel: Vercel,
     deepseek: DeepSeek,
     custom: CustomGateway,
@@ -3235,6 +3407,14 @@ function connect(voiceSession = false) {
     cancel,
     shortcuts,
     desktopRequest: spokenDesktop,
+    canNavigate,
+    navigateEarly,
+    localSpeech:
+      !app.isPackaged &&
+      process.platform === "win32" &&
+      reviewMode() === "never"
+        ? require("./live-speech").startLiveSpeech
+        : undefined,
     performDesktop,
     prepareTabs: () => tabReader?.prepare(),
     activeTarget:
@@ -3295,6 +3475,8 @@ function connect(voiceSession = false) {
       if (command !== undefined) return navigate(command);
       numbers.clear();
     },
+    unconfirmed: () =>
+      attempts.unknown || guard.unverifiedClick || guard.unverified,
     act: async (steps, localOnly) => {
       const token = epoch;
       try {
@@ -3392,6 +3574,7 @@ const links = {
     "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&title=AI+Gateway+API+Keys",
   deepseek: "https://platform.deepseek.com/api_keys",
   trustedrouter: "https://trustedrouter.com/console/api-keys",
+  aimlapi: "https://aimlapi.com/app/keys",
   voiceGuide:
     "https://github.com/" +
     /github\.com\/([^/]+\/[^/.]+)/.exec(
@@ -3453,6 +3636,7 @@ ipcMain.on("hide", (event) => {
 });
 // Only the bar's microphone speaks to the AI.
 const { loudness } = require("./wave");
+const { resamplePcm16 } = require("./pcm");
 let lastMeter = 0;
 ipcMain.on("audio", (event, bytes) => {
   if (!bar || bar.isDestroyed() || event.sender !== bar.webContents) return;
@@ -3488,6 +3672,8 @@ ipcMain.on("audio", (event, bytes) => {
   // While a question is open, nothing said reaches the AI.
   if (reviewing()) answer?.audio(bytes);
   else {
+    const localPcm = resamplePcm16(bytes, live?.rate || 24000, 16000);
+    if (localPcm) shadow?.push(localPcm);
     live?.audio(bytes);
     island?.level(bytes);
   }

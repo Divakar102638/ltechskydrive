@@ -7,6 +7,7 @@ const {
   nativeImage,
 } = require("electron");
 const { question } = require("./question");
+const { confirmationMs } = require("./email");
 
 // Compare the same patch of the proposed and current view. This catches a
 // moving target even when the app offers no usable accessibility metadata.
@@ -145,7 +146,8 @@ function approve(
     voice: !!listen,
     keys: globalKeys ? (mac ? "⌘ ⇧ Return" : "Ctrl + Shift + Enter") : "",
   });
-  const { picture, marker } = pictureOf(step, frame, proposal.item);
+  const email = !!(proposal.email && proposal.kind === "send" && words.spoken);
+  const { picture, marker } = email ? {} : pictureOf(step, frame, proposal.item);
   return new Promise((resolve) => {
     const { workArea } = display || screen.getPrimaryDisplay();
     const { x, y, height } = workArea;
@@ -179,7 +181,8 @@ function approve(
     let registered = false,
       ready = 0,
       read = false,
-      voice;
+      voice,
+      timer;
     const trusted = (event) =>
       !panel.isDestroyed() &&
       event.sender === panel.webContents &&
@@ -211,6 +214,10 @@ function approve(
       onVisible?.(true);
       panel.showInactive();
       ready = performance.now();
+      if (email) {
+        clearTimeout(timer);
+        timer = setTimeout(() => finish(false, "timeout"), confirmationMs);
+      }
       registered =
         globalKeys &&
         globalShortcut.register(shortcut, () => {
@@ -221,7 +228,7 @@ function approve(
       // Start after the question is on screen. Only a whole “Allow” counts,
       // and paying, deleting and running commands can’t be allowed this way.
       voice = listen?.({
-        words: { yes: words.yes, no: words.no },
+        words: { yes: words.yes, no: words.no, ...(email ? { email: true } : {}) },
         answer: (yes) => {
           if (pending !== panel) return;
           if (!yes) finish(false, "no");
@@ -250,7 +257,7 @@ function approve(
     const cancel = () => finish(false);
     pending = panel;
     counter++;
-    const timer = setTimeout(() => finish(false, "timeout"), wait);
+    timer = setTimeout(() => finish(false, "timeout"), wait);
     signal.addEventListener("abort", cancel, { once: true });
     ipcMain.on("opensky:review", respond);
     ipcMain.on("opensky:painted", painted);

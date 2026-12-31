@@ -135,6 +135,11 @@ class ChatCompletions {
         { role: "system", content: instructions + "\n" + this.preferences },
         ...this.history,
       ];
+      const task = !dialogue && !audio ? this.createTask?.(text, turn.signal) : null;
+      if (task) {
+        messages[0].content += "\n" + task.instructions;
+        messages.push(...task.context(this.history));
+      }
       const prompt = audio
         ? {
             type: "input_audio",
@@ -142,24 +147,29 @@ class ChatCompletions {
           }
         : { type: "text", text };
       const seen = new Set();
-      for (let i = 0; i < 20; i++) {
+      const rounds = task?.rounds ?? 20;
+      for (let i = 0; i < rounds; i++) {
         this.arm();
         if (!dialogue) {
-          this.status("Looking…");
+          this.status(task?.status(i) || "Looking…");
           const url = await this.frame();
           if (turn.signal.aborted) return;
+          if (task && (!url || !task.observe(url))) {
+            this.done("Incomplete · I couldn't confirm the latest screen after the previous action.", "note");
+            return;
+          }
           const hint = this.observe && (await this.observe(url));
           if (turn.signal.aborted) return;
           const content = [
             i
-              ? { type: "text", text: "Updated screen after your actions." }
+              ? { type: "text", text: task?.nextPrompt || "Updated screen after your actions." }
               : prompt,
             ...(hint ? [{ type: "text", text: hint }] : []),
             { type: "image_url", image_url: { url } },
           ];
           messages.push({ role: "user", content });
         }
-        this.status("Thinking…");
+        this.status(task?.status(i) || "Thinking…");
         const requestSignal = AbortSignal.any([
           turn.signal,
           AbortSignal.timeout(90000),
@@ -173,7 +183,7 @@ class ChatCompletions {
             "Content-Type": "application/json",
             ...this.constructor.headers,
           },
-          body: JSON.stringify(this.payload(messages, dialogue)),
+          body: JSON.stringify(this.payload(messages, dialogue, task)),
         }).catch((e) => {
           throw Error(this.failure(e));
         });
@@ -199,6 +209,18 @@ class ChatCompletions {
         if (!message.tool_calls?.length) {
           if (typeof message.content !== "string" || !message.content.trim())
             throw Error("No answer from this model.");
+          if (task) {
+            const finished = task.finish(message.content);
+            if (finished.retry) {
+              messages.at(-1).content.splice(1);
+              messages.push(message);
+              continue;
+            }
+            if (finished.note) {
+              this.done(finished.note, "note");
+              return;
+            }
+          }
           this.history = [
             ...this.history,
             { role: "user", content: text || "Previous spoken request" },
@@ -223,6 +245,21 @@ class ChatCompletions {
         const call = message.tool_calls[0];
         if (typeof call.id !== "string" || seen.has(call.id))
           throw Error("Paused · Duplicate tool request.");
+        if (task) {
+          if (i === rounds - 1) {
+            this.done("Incomplete · The task reached its action limit before the final check.", "note");
+            return;
+          }
+          const results = await task.dispatch(message.tool_calls, seen);
+          if (turn.signal.aborted) return;
+          if (results?.note) {
+            this.done(results.note, "note");
+            return;
+          }
+          messages.at(-1).content.splice(1);
+          messages.push(message, ...results);
+          continue;
+        }
         seen.add(call.id);
         let parsed;
         try {

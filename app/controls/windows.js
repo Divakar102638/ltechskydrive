@@ -105,6 +105,8 @@ public sealed class ActiveWindow {
       IsWindowVisible(handle) && IsWindowEnabled(handle) && !IsIconic(handle);
   }
 
+  ${require("./gmail-probe")}
+
   bool Allowed(AutomationElement element) {
     var info = element.Cached;
     var type = info.ControlType;
@@ -391,6 +393,12 @@ public sealed class ActiveWindow {
     }
   }
 
+  // Only whether the focused control masks its contents. Never read the value.
+  public bool SecureFocus() {
+    var field = AutomationElement.FocusedElement;
+    return field != null && field.Current.ProcessId == owner && field.Current.IsPassword;
+  }
+
   public bool Press() {
     object pattern;
     if (target == null || controls.Count != 1 || controls[0].role != "button" ||
@@ -419,6 +427,16 @@ if ($request.tabs -or $request.lookup) {
         }
         if (!$view.Active()) { throw 'changed' }
         $writer.WriteLine((ConvertTo-Json -InputObject $view -Depth 4 -Compress))
+      } elseif ($request.probe -eq "secure") {
+        $secure = $view.SecureFocus()
+        if (!$view.Active()) { throw 'changed' }
+        $writer.WriteLine((ConvertTo-Json -InputObject @{window=$view.window; secure=$secure} -Compress))
+        $secure = $null
+      } elseif ($request.probe -eq "draft") {
+        $draft = if ($request.point) { $view.DraftAt($request.point.x,$request.point.y) } else { $view.Draft() }
+        if (!$view.Active()) { throw 'changed' }
+        $writer.WriteLine((ConvertTo-Json -InputObject $draft -Depth 5 -Compress))
+        $draft = $null
       } else {
         $newTab = $null
         if ($request.probe -eq "new-tab") { $newTab = $view.BrowserButton($false) }
@@ -544,6 +562,7 @@ function openHelper(start) {
 }
 
 function createAdapter(start = process.platform === "win32" && spawn, reader) {
+  const draftButtons = new Set();
   function run(method, options) {
     const { window, control, signal, check, point } = options ?? {};
     const reading = method === "snapshot",
@@ -568,6 +587,18 @@ function createAdapter(start = process.platform === "win32" && spawn, reader) {
       request.press = press;
     }
     if (reader && !press) {
+      if (method === "matches" && draftButtons.has(expected.id)) {
+        return reader.query(
+          {
+            self: process.pid,
+            tabs: true,
+            probe: "draft",
+            point: { x: request.x, y: request.y },
+          },
+          signal,
+        ).then((reply) => !signal?.aborted && !!reply &&
+          sameTarget({ window: reply.window, controls: [reply.control] }, window, expected));
+      }
       return reader
         .query({ ...request, lookup: true }, signal, reading ? 4000 : 2400)
         .then((reply) =>
@@ -652,8 +683,35 @@ function createAdapter(start = process.platform === "win32" && spawn, reader) {
   }
   return {
     snapshot: (options) => run("snapshot", options),
+    draft: async ({ signal, point } = {}) => {
+      if (!reader || signal?.aborted) return null;
+      if (point && (!Number.isInteger(point.x) || !Number.isInteger(point.y)))
+        return null;
+      const reply = await reader.query(
+        { self: process.pid, tabs: true, probe: "draft", point },
+        signal,
+      );
+      const control = item(reply?.control);
+      if (!control || !token(reply.window) || control.role !== "button") return null;
+      draftButtons.add(control.id);
+      const target = { window: reply.window, control };
+      if (!token(reply.identity) || !token(reply.fingerprint)) return target;
+      const { sender, recipients, subject, identity, fingerprint } = reply;
+      return { ...target, sender, recipients, subject, identity, fingerprint };
+    },
     matches: (options) => run("matches", options),
     press: (options) => run("press", options),
+    // True only when Windows reports a focused password field; null means unknown.
+    secure: async ({ signal } = {}) => {
+      if (!reader || signal?.aborted) return null;
+      const reply = await reader.query(
+        { self: process.pid, tabs: true, probe: "secure" },
+        signal,
+        2400,
+      );
+      if (signal?.aborted || !reply?.window) return null;
+      return typeof reply.secure === "boolean" ? reply.secure : null;
+    },
   };
 }
 
