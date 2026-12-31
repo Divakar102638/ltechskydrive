@@ -62,6 +62,34 @@ test("a saved workflow without its own request must ask before Send", async () =
   assert.equal(approvals, 1);
 });
 
+
+test("hands-free still asks before an explicitly requested deletion", async () => {
+  let approvals = 0;
+  const { guard } = createGuard({
+    request: "delete this file",
+    mode: "never",
+    approve: async () => {
+      approvals++;
+      return false;
+    },
+  });
+  await guard.observe("frame");
+  await assert.rejects(
+    guard.before(
+      {
+        action: "click",
+        target: "Delete",
+        x: 50,
+        y: 50,
+        effect: "delete",
+      },
+      async () => {},
+    ),
+    /Action cancelled/,
+  );
+  assert.equal(approvals, 1);
+});
+
 test("password-field check blocks typing when secure or unknown", async () => {
   for (const secure of [true, null]) {
     const { guard, calls } = createGuard({ secure });
