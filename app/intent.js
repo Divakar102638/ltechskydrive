@@ -142,6 +142,7 @@ const systemRequests = [
   /^(?:please )?(?:log ?out|log ?off|sign ?out|sign ?off)(?: of (?:(?:my|the) )?(?:computer|windows|session|account))?$/i,
   /^(?:please )?force[- ]?quit (?:the )?.+$/i,
   /^(?:please )?(?:computer|pc|laptop) (?:ko )?(?:restart|reboot) (?:kar do|karo|kar dena)$/i,
+  /^(?:please )?(?:(?:mere|mera|meri|apne) )?(?:computer|pc|laptop) (?:ko )?(?:restart|reboot) (?:kar do|karo|kar dena)$/i,
   /^(?:please )?(?:pc|computer|laptop) (?:band|shutdown) kar (?:do|de|dena)$/i,
   /^(?:please )?(?:screen|computer|pc) lock kar (?:do|de|dena)$/i,
 ];
